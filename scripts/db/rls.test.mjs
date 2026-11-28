@@ -1,0 +1,445 @@
+// Migration + Row Level Security tests. Run with: npm run db:test
+// Uses the fictional seed data in supabase/seed.sql.
+
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import { asUser, createDatabase } from "./pglite-supabase.mjs";
+
+const PARENT_A = "a0000000-0000-4000-8000-000000000001";
+const CHILD_A_USER = "a0000000-0000-4000-8000-000000000002";
+const PARENT_B = "b0000000-0000-4000-8000-000000000001";
+const FAMILY_A = "f0000000-0000-4000-8000-00000000000a";
+const FAMILY_B = "f0000000-0000-4000-8000-00000000000b";
+const AARAV = "c0000000-0000-4000-8000-0000000000a1"; // has a login
+const MEERA = "c0000000-0000-4000-8000-0000000000a2"; // Aarav's sibling
+const KABIR = "c0000000-0000-4000-8000-0000000000b1"; // Family Beta
+const QUIZ = "92000000-0000-4000-8000-000000000001";
+const Q1 = "92100000-0000-4000-8000-000000000001";
+const Q2 = "92100000-0000-4000-8000-000000000002";
+const CONVERSATION = "91000000-0000-4000-8000-000000000001";
+const SUBMISSION = "93200000-0000-4000-8000-000000000001";
+
+let db;
+const rows = async (sql, params) => (await db.query(sql, params)).rows;
+const count = async (sql, params) => Number((await rows(`select count(*)::int as n from (${sql}) q`, params))[0].n);
+const affected = async (sql, params) => (await db.query(sql, params)).affectedRows ?? 0;
+const rejects = (promise, pattern) => assert.rejects(promise, pattern);
+
+before(async () => {
+  db = await createDatabase();
+});
+after(async () => {
+  await db?.close();
+});
+
+describe("family isolation", () => {
+  test("parent A sees only Family Alpha", async () => {
+    await asUser(db, PARENT_A, async () => {
+      assert.equal(await count("select * from public.families"), 1);
+      assert.equal(await count("select * from public.child_profiles"), 2);
+      assert.equal(await count("select * from public.child_profiles where id = $1", [KABIR]), 0);
+      assert.equal(await count("select * from public.activity_logs where child_id = $1", [KABIR]), 0);
+      assert.equal(await count("select * from public.health_reminders"), 2);
+      assert.equal(await count("select * from public.topic_progress"), 1);
+      assert.equal(await count("select * from public.media_assets"), 2);
+    });
+  });
+
+  test("parent B cannot read any Family Alpha data", async () => {
+    await asUser(db, PARENT_B, async () => {
+      for (const table of [
+        "child_profiles", "child_preferences", "child_interests", "timetable_entries", "activity_logs",
+        "conversations", "conversation_messages", "study_sessions", "quizzes", "quiz_attempts",
+        "subjective_tests", "subjective_submissions", "family_documents", "media_assets", "notifications",
+      ]) {
+        const column = table === "child_profiles" ? "id" : "child_id";
+        assert.equal(await count(`select * from public.${table} where ${column} in ($1, $2)`, [AARAV, MEERA]), 0, table);
+      }
+      assert.equal(await count("select * from public.families where id = $1", [FAMILY_A]), 0);
+      assert.equal(await count("select * from public.profiles where id = $1", [PARENT_A]), 0);
+    });
+  });
+
+  test("parent B cannot write into Family Alpha", async () => {
+    await asUser(db, PARENT_B, async () => {
+      await rejects(
+        db.query(
+          `insert into public.timetable_entries (child_id, title, activity_type, day_of_week, start_time, end_time)
+           values ($1, 'Intruder slot', 'other', 1, '10:00', '11:00')`,
+          [AARAV],
+        ),
+        /row-level security/,
+      );
+      await rejects(
+        db.query(`insert into public.child_profiles (family_id, first_name) values ($1, 'Intruder')`, [FAMILY_A]),
+        /row-level security/,
+      );
+      assert.equal(await affected("update public.child_profiles set first_name = 'Changed' where id = $1", [AARAV]), 0);
+      assert.equal(await affected("delete from public.activity_logs where child_id = $1", [AARAV]), 0);
+      assert.equal(await affected("update public.families set name = 'Hacked' where id = $1", [FAMILY_A]), 0);
+    });
+  });
+
+  test("parents see only notifications addressed to them", async () => {
+    await asUser(db, PARENT_A, async () => assert.equal(await count("select * from public.notifications"), 1));
+    await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.notifications"), 1));
+  });
+
+  test("notifications can only be addressed to a parent of the family", async () => {
+    await rejects(
+      db.query(
+        `insert into public.notifications (family_id, recipient_user_id, type, title) values ($1, $2, 'system', 'x')`,
+        [FAMILY_A, PARENT_B],
+      ),
+      /recipient must be a parent/,
+    );
+  });
+});
+
+describe("signed-out visitors", () => {
+  test("anon has no access to family tables", async () => {
+    await asUser(db, null, async () => {
+      await rejects(db.query("select * from public.child_profiles"), /permission denied/);
+      await rejects(db.query("select * from public.families"), /permission denied/);
+      await rejects(db.query("select * from academic.subjects"), /permission denied/);
+    });
+  });
+});
+
+describe("academic content repository", () => {
+  test("signed-in users can read master data", async () => {
+    await asUser(db, PARENT_B, async () => {
+      assert.equal(await count("select * from academic.grades"), 5);
+      assert.equal(await count("select * from academic.subjects"), 25);
+      assert.ok((await count("select * from academic.topics")) > 0);
+    });
+  });
+
+  test("users cannot modify master data", async () => {
+    await asUser(db, PARENT_A, async () => {
+      await rejects(
+        db.query("insert into academic.grades (id, name) values (11, 'Class 11')"),
+        /permission denied/,
+      );
+      await rejects(db.query("update academic.subjects set name = 'x'"), /permission denied/);
+    });
+  });
+
+  test("service role can manage master data", async () => {
+    await asUser(db, null, async () => {
+      await db.query("update academic.subjects set description = 'Core subject' where code = 'MATH'");
+    }, { role: "service_role" });
+  });
+});
+
+describe("role management", () => {
+  test("child profiles are linked to logins only by the server", async () => {
+    await asUser(db, PARENT_A, async () => {
+      await rejects(
+        db.query("update public.child_profiles set user_id = $1 where id = $2", [PARENT_B, MEERA]),
+        /only be changed by the server/,
+      );
+      await rejects(
+        db.query("update public.child_profiles set family_id = $1 where id = $2", [FAMILY_B, MEERA]),
+        /only be changed by the server/,
+      );
+    });
+  });
+
+  test("users cannot change their own account type", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      await rejects(
+        db.query("update public.profiles set account_type = 'parent' where id = $1", [CHILD_A_USER]),
+        /server/,
+      );
+    });
+  });
+
+  test("family membership cannot be self-assigned", async () => {
+    await asUser(db, PARENT_B, async () => {
+      await rejects(
+        db.query("insert into public.family_members (family_id, user_id, role) values ($1, $2, 'parent')", [FAMILY_A, PARENT_B]),
+        /row-level security/,
+      );
+    });
+  });
+
+  test("only parent accounts can create a family", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      await rejects(db.query("select public.create_family('Kid family')"), /only parent accounts/);
+    });
+    await asUser(db, PARENT_B, async () => {
+      const [family] = await rows("select * from public.create_family('Test Family Beta Two')");
+      assert.equal(await count("select * from public.family_members where family_id = $1 and role = 'parent'", [family.id]), 1);
+    });
+  });
+
+  test("new children get default preferences", async () => {
+    await asUser(db, PARENT_B, async () => {
+      const [child] = await rows(
+        "insert into public.child_profiles (family_id, first_name, grade_id) values ($1, 'Test Sibling', 8) returning id",
+        [FAMILY_B],
+      );
+      assert.equal(await count("select * from public.child_preferences where child_id = $1", [child.id]), 1);
+    });
+  });
+});
+
+describe("child login", () => {
+  test("a child sees only their own profile, not siblings", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.deepEqual((await rows("select id from public.child_profiles")).map((r) => r.id), [AARAV]);
+      assert.equal(await count("select * from public.media_assets where child_id = $1", [MEERA]), 0);
+      assert.equal(await count("select * from public.notifications"), 0);
+    });
+  });
+
+  test("a child cannot read answer keys or model answers", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.equal(await count("select * from public.quiz_questions where quiz_id = $1", [QUIZ]), 3);
+      assert.equal(await count("select * from public.quiz_answer_keys"), 0);
+      assert.equal(await count("select * from public.subjective_answer_keys"), 0);
+    });
+  });
+
+  test("a child can write only 'user' messages", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      await db.query(
+        "insert into public.conversation_messages (conversation_id, child_id, role, content) values ($1, $2, 'user', 'Is it 2?')",
+        [CONVERSATION, AARAV],
+      );
+      await rejects(
+        db.query(
+          "insert into public.conversation_messages (conversation_id, child_id, role, content) values ($1, $2, 'assistant', 'Forged')",
+          [CONVERSATION, AARAV],
+        ),
+        /row-level security/,
+      );
+    });
+  });
+
+  test("a child cannot change their own progress or timetable", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.equal(await affected("update public.topic_progress set mastery_score = 100 where child_id = $1", [AARAV]), 0);
+      assert.equal(await affected("delete from public.timetable_entries where child_id = $1", [AARAV]), 0);
+    });
+  });
+
+  test("quiz answers are graded by the database, not the client", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      const [attempt] = await rows(
+        "insert into public.quiz_attempts (quiz_id, child_id, score) values ($1, $2, 999) returning id, score, status",
+        [QUIZ, AARAV],
+      );
+      assert.equal(attempt.score, null);
+      assert.equal(attempt.status, "in_progress");
+
+      // wrong answer with a forged is_correct/points
+      const [wrong] = await rows(
+        `insert into public.quiz_attempt_answers (attempt_id, question_id, child_id, response, is_correct, points_awarded)
+         values ($1, $2, $3, '"a"', true, 1) returning is_correct, points_awarded`,
+        [attempt.id, Q1, AARAV],
+      );
+      assert.equal(wrong.is_correct, false);
+      assert.equal(Number(wrong.points_awarded), 0);
+
+      await db.query(
+        "insert into public.quiz_attempt_answers (attempt_id, question_id, child_id, response) values ($1, $2, $3, '-12')",
+        [attempt.id, Q2, AARAV],
+      );
+
+      const [submitted] = await rows(
+        "update public.quiz_attempts set status = 'submitted', score = 50 where id = $1 returning status, score, max_score",
+        [attempt.id],
+      );
+      assert.equal(submitted.status, "graded");
+      assert.equal(Number(submitted.score), 1);
+      assert.equal(Number(submitted.max_score), 3);
+
+      await rejects(
+        db.query("update public.quiz_attempt_answers set response = '\"b\"' where attempt_id = $1 and question_id = $2", [attempt.id, Q1]),
+        /after the quiz is submitted/,
+      );
+    });
+  });
+
+  test("a child cannot award marks on a subjective test", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      await db.query("update public.subjective_answers set marks_awarded = 5 where submission_id = $1", [SUBMISSION]);
+      const [answer] = await rows("select marks_awarded from public.subjective_answers where submission_id = $1", [SUBMISSION]);
+      assert.equal(answer.marks_awarded, null);
+
+      await db.query("update public.subjective_submissions set status = 'submitted', total_marks_awarded = 5 where id = $1", [SUBMISSION]);
+      const [submission] = await rows("select status, total_marks_awarded from public.subjective_submissions where id = $1", [SUBMISSION]);
+      assert.equal(submission.status, "submitted");
+      assert.equal(submission.total_marks_awarded, null);
+
+      await rejects(
+        db.query("update public.subjective_answers set answer_text = 'changed' where submission_id = $1", [SUBMISSION]),
+        /after submission/,
+      );
+    });
+  });
+
+  test("a parent can grade the subjective test", async () => {
+    await asUser(db, PARENT_A, async () => {
+      await db.query("update public.subjective_answers set marks_awarded = 4, feedback = 'Good use of the number line' where submission_id = $1", [SUBMISSION]);
+      await db.query("update public.subjective_submissions set status = 'graded', total_marks_awarded = 4, graded_by = 'parent' where id = $1", [SUBMISSION]);
+      const [submission] = await rows("select status, graded_at from public.subjective_submissions where id = $1", [SUBMISSION]);
+      assert.equal(submission.status, "graded");
+      assert.ok(submission.graded_at);
+      await rejects(
+        db.query("update public.subjective_answers set marks_awarded = 9 where submission_id = $1", [SUBMISSION]),
+        /exceed the maximum/,
+      );
+    });
+  });
+});
+
+describe("storage", () => {
+  const upload = (name) => db.query("insert into storage.objects (bucket_id, name) values ('family-files', $1)", [name]);
+
+  test("parents upload only inside their family folder", async () => {
+    await asUser(db, PARENT_A, async () => {
+      await upload(`${FAMILY_A}/${MEERA}/drawing.png`);
+      await rejects(upload(`${FAMILY_B}/${KABIR}/drawing.png`), /row-level security/);
+      await rejects(upload(`not-a-uuid/file.png`), /row-level security/);
+    });
+  });
+
+  test("a child uploads only into their own folder", async () => {
+    await asUser(db, CHILD_A_USER, async () => {
+      await upload(`${FAMILY_A}/${AARAV}/my-sketch.png`);
+      await rejects(upload(`${FAMILY_A}/${MEERA}/sneaky.png`), /row-level security/);
+      await rejects(upload(`${FAMILY_A}/family/shared.png`), /row-level security/);
+    });
+  });
+
+  test("other families cannot list the files", async () => {
+    await asUser(db, PARENT_B, async () => {
+      assert.equal(await count("select * from storage.objects where name like $1", [`${FAMILY_A}/%`]), 0);
+    });
+  });
+});
+
+describe("vector search", () => {
+  test("family document search respects family boundaries", async () => {
+    const embedding = `[${Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0)).join(",")}]`;
+    await db.query("update public.family_documents set status = 'ready' where family_id = $1", [FAMILY_A]);
+    await db.query(
+      `insert into public.family_document_chunks (document_id, family_id, chunk_index, content, embedding)
+       select id, family_id, 0, 'Integers can be negative.', $1::extensions.vector from public.family_documents where family_id = $2`,
+      [embedding, FAMILY_A],
+    );
+    const search = "select * from public.match_family_document_chunks($1::extensions.vector, 5)";
+    await asUser(db, PARENT_A, async () => assert.equal(await count(search, [embedding]), 1));
+    await asUser(db, CHILD_A_USER, async () => assert.equal(await count(search, [embedding]), 1));
+    await asUser(db, PARENT_B, async () => assert.equal(await count(search, [embedding]), 0));
+  });
+});
+
+describe("child onboarding and PIN access", () => {
+  const subjectId = async (grade, code) =>
+    (await rows("select id from academic.subjects where grade_id = $1 and code = $2", [grade, code]))[0].id;
+
+  test("a parent creates a complete child profile atomically", async () => {
+    const math8 = await subjectId(8, "MATH");
+    const sci8 = await subjectId(8, "SCI");
+    await asUser(db, PARENT_A, async () => {
+      const [{ create_child_profile: childId }] = await rows("select public.create_child_profile($1, $2::jsonb)", [
+        FAMILY_A,
+        JSON.stringify({
+          first_name: "Riya", display_name: "Riya", grade_id: 8, board: "CBSE", avatar_emoji: "🐼",
+          subject_ids: [math8, sci8],
+          interests: [{ interest: "Chess", category: "hobby" }, { interest: "Dance", category: "art" }],
+          timetable: [
+            { title: "School", activity_type: "school", days: [1, 2, 3, 4, 5], start_time: "08:00", end_time: "14:00" },
+            { title: "Play", activity_type: "play", days: [6, 7], start_time: "17:00", end_time: "18:00" },
+          ],
+          preferences: { greeting_style: "superhero", session_length_minutes: 40, daily_study_goal_minutes: 90 },
+          pin: "4826",
+        }),
+      ]);
+      assert.equal(await count("select * from public.child_subjects where child_id = $1", [childId]), 2);
+      assert.equal(await count("select * from public.child_interests where child_id = $1", [childId]), 2);
+      assert.equal(await count("select * from public.timetable_entries where child_id = $1", [childId]), 7);
+      assert.equal(await count("select * from public.health_reminders where child_id = $1", [childId]), 3);
+      const [prefs] = await rows("select greeting_style, session_length_minutes from public.child_preferences where child_id = $1", [childId]);
+      assert.deepEqual(prefs, { greeting_style: "superhero", session_length_minutes: 40 });
+      const status = await rows("select * from public.get_child_pin_status() where child_id = $1", [childId]);
+      assert.equal(status[0].has_pin, true);
+    });
+  });
+
+  test("creation is all-or-nothing", async () => {
+    await asUser(db, PARENT_A, async () => {
+      const before = await count("select * from public.child_profiles");
+      await rejects(
+        db.query("select public.create_child_profile($1, $2::jsonb)", [
+          FAMILY_A, JSON.stringify({ first_name: "Broken", grade_id: 8, pin: "1111" }),
+        ]),
+        /too easy/,
+      );
+      assert.equal(await count("select * from public.child_profiles"), before);
+    });
+  });
+
+  test("another family's parent cannot create children or set PINs here", async () => {
+    await asUser(db, PARENT_B, async () => {
+      await rejects(
+        db.query("select public.create_child_profile($1, $2::jsonb)", [FAMILY_A, JSON.stringify({ first_name: "X", grade_id: 7 })]),
+        /row-level security/,
+      );
+      await rejects(db.query("select public.set_child_pin($1, '4826')", [AARAV]), /only a parent/);
+      assert.equal(await count("select * from public.get_child_pin_status() where child_id = $1", [AARAV]), 0);
+    });
+  });
+
+  test("subjects must match the child's grade", async () => {
+    const math10 = await subjectId(10, "MATH");
+    await asUser(db, PARENT_A, async () => {
+      await rejects(
+        db.query("insert into public.child_subjects (child_id, subject_id) values ($1, $2)", [AARAV, math10]),
+        /grade/,
+      );
+    });
+  });
+
+  test("PIN hashes are never readable and verification is server-only", async () => {
+    await asUser(db, PARENT_A, async () => {
+      await db.query("select public.set_child_pin($1, '2580')", [AARAV]);
+      await rejects(db.query("select * from public.child_pins"), /permission denied/);
+      await rejects(db.query("select public.verify_child_pin($1, '2580')", [AARAV]), /permission denied/);
+    });
+    await asUser(db, CHILD_A_USER, async () => {
+      await rejects(db.query("select public.verify_child_pin($1, '2580')", [AARAV]), /permission denied/);
+    });
+  });
+
+  test("wrong PINs lock the profile after 5 attempts", async () => {
+    await asUser(db, null, async () => {
+      const verify = async (pin) => (await rows("select public.verify_child_pin($1, $2) as r", [AARAV, pin]))[0].r;
+      assert.equal(await verify("2580"), "ok");
+      for (let i = 0; i < 4; i += 1) assert.equal(await verify("9999"), "invalid");
+      assert.equal(await verify("9999"), "locked");
+      assert.equal(await verify("2580"), "locked");
+      assert.equal(await verify("2580").catch(() => "x"), "locked");
+      assert.equal((await rows("select public.verify_child_pin($1, '1357') as r", [MEERA]))[0].r, "no_pin");
+    }, { role: "service_role" });
+  });
+
+  test("devices can only be registered for your own family", async () => {
+    const hash = "a".repeat(64);
+    await asUser(db, PARENT_B, async () => {
+      await rejects(
+        db.query("insert into public.child_access_devices (family_id, token_hash) values ($1, $2)", [FAMILY_A, hash]),
+        /row-level security/,
+      );
+    });
+    await asUser(db, PARENT_A, async () => {
+      await db.query("insert into public.child_access_devices (family_id, token_hash) values ($1, $2)", [FAMILY_A, hash]);
+      assert.equal(await count("select * from public.child_access_devices"), 1);
+    });
+    await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.child_access_devices"), 0));
+  });
+});

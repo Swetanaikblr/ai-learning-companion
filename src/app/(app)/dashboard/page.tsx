@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Plus, Sparkles, Users } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Spinner } from "@/components/ui/spinner";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { openKidsMode } from "@/features/children/actions";
+import { listChildren } from "@/features/children/queries";
+import { requireParent } from "@/lib/auth/parent";
+
+export const metadata: Metadata = { title: "Dashboard" };
+
+async function FamilyOverview() {
+  const ctx = await requireParent();
+  const children = await listChildren(ctx.supabase, ctx.family.id);
+  const firstName = ctx.fullName?.split(" ")[0];
+
+  return (
+    <>
+      <PageHeader
+        title={firstName ? `Hi ${firstName} 👋` : "Your family"}
+        description={ctx.family.name}
+        actions={
+          <Link href="/children/new" className={buttonVariants()}>
+            <Plus className="h-4 w-4" /> Add child
+          </Link>
+        }
+      />
+
+      {children.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Add your first child"
+          description="Create a profile with their grade, subjects, timetable and interests. It takes about 3 minutes."
+          action={
+            <Link href="/children/new" className={buttonVariants()}>
+              <Plus className="h-4 w-4" /> Add a child
+            </Link>
+          }
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {children.map((child) => (
+            <Link key={child.id} href={`/children/${child.id}`} className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+              <Card className="h-full transition-shadow group-hover:shadow-md">
+                <CardContent className="flex items-start gap-4">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-3xl dark:bg-brand-950/50" aria-hidden>
+                    {child.avatar_emoji}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-lg font-semibold">{child.display_name || child.first_name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      Class {child.grade_id} · {child.board} · {child.subjectCount} subject{child.subjectCount === 1 ? "" : "s"}
+                    </p>
+                    <div className="mt-2">
+                      {child.hasPin ? <Badge tone="success">Ready for Kids mode</Badge> : <Badge tone="warning">Set a PIN</Badge>}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          ))}
+        </div>
+      )}
+
+      {children.some((c) => c.hasPin) ? (
+        <Card className="mt-8 overflow-hidden border-amber-200 bg-gradient-to-r from-amber-50 to-pink-50 dark:border-amber-900 dark:from-amber-950/30 dark:to-pink-950/20">
+          <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <Sparkles className="h-8 w-8 shrink-0 text-amber-500" aria-hidden />
+            <div className="flex-1">
+              <p className="font-semibold">Hand this device to your child</p>
+              <p className="text-sm text-muted-foreground">
+                Kids mode signs you out here and shows your children&apos;s avatars. Each child opens their profile with their PIN.
+                You can revoke the device any time in Settings.
+              </p>
+            </div>
+            <form action={openKidsMode}>
+              <input type="hidden" name="label" value="Family device" />
+              <SubmitButton variant="primary" pendingText="Opening…">Open Kids mode</SubmitButton>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+    </>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<div className="flex justify-center py-20"><Spinner /></div>}>
+      <FamilyOverview />
+    </Suspense>
+  );
+}

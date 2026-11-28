@@ -6,21 +6,54 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "npm run db:test && npm run test:content",
+    "test:content": "tsx --test --test-reporter=spec scripts/content/*.test.mts",
+    "check": "npm run lint && npm run typecheck && npm run test",
+    "db:types": "supabase gen types typescript --linked --schema public --schema academic > src/types/database.ts",
+    "db:push": "supabase db push --remote",
+    "db:test": "node --test --test-reporter=spec scripts/db/rls.test.mjs",
+    "db:types:local": "node scripts/db/generate-types.mjs",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "db:new": "supabase migration new",
+    "content:samples": "tsx scripts/content/build-samples.mts",
+    "content:ingest": "tsx --conditions=react-server scripts/content/ingest.mts",
+    "admin:grant": "node scripts/admin/grant-admin.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.2",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.82.0",
+    "mammoth": "^1.13.0",
     "next": "16.4.6",
+    "pdf-lib": "^1.17.1",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^3.7.1",
+    "unpdf": "~2.2.2",
+    "voyageai": "^0.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-pgvector": "^0.1.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "supabase": "^3.4.0",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20.9.0"
   }
 }

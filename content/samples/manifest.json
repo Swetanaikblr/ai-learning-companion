@@ -1,0 +1,60 @@
+{
+  "$comment": "Sample content written for this project to test ingestion. It is original text, not copied from NCERT or any textbook. Each entry is ingested into the grade/subject named here.",
+  "documents": [
+    {
+      "source": "grade-06-mathematics.md",
+      "format": "pdf",
+      "gradeId": 6,
+      "subjectCode": "MATH",
+      "title": "Sample: Class 6 Mathematics (Chapters 1-2)",
+      "documentType": "textbook",
+      "language": "en"
+    },
+    {
+      "source": "grade-06-hindi.txt",
+      "format": "txt",
+      "gradeId": 6,
+      "subjectCode": "HIN",
+      "title": "Sample: Class 6 Hindi (पाठ 1)",
+      "documentType": "textbook",
+      "language": "hi"
+    },
+    {
+      "source": "grade-07-science.md",
+      "format": "pdf",
+      "gradeId": 7,
+      "subjectCode": "SCI",
+      "title": "Sample: Class 7 Science (Chapters 1-2)",
+      "documentType": "textbook",
+      "language": "en"
+    },
+    {
+      "source": "grade-08-science-scanned.md",
+      "format": "scanned-pdf",
+      "gradeId": 8,
+      "subjectCode": "SCI",
+      "chapter": { "number": 2, "title": "Force and Pressure" },
+      "title": "Sample: Class 8 Science Chapter 2 (scanned)",
+      "documentType": "textbook",
+      "language": "en"
+    },
+    {
+      "source": "grade-09-mathematics.md",
+      "format": "pdf",
+      "gradeId": 9,
+      "subjectCode": "MATH",
+      "title": "Sample: Class 9 Mathematics (Chapters 1-2)",
+      "documentType": "textbook",
+      "language": "en"
+    },
+    {
+      "source": "grade-10-science.md",
+      "format": "pdf",
+      "gradeId": 10,
+      "subjectCode": "SCI",
+      "title": "Sample: Class 10 Science (Chapters 1-2)",
+      "documentType": "textbook",
+      "language": "en"
+    }
+  ]
+}
