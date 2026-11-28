@@ -4,6 +4,8 @@ import { useState, useTransition, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils/cn";
 import {
@@ -120,6 +122,8 @@ export function ChildEditor({ detail, subjects, initialTab }: { detail: ChildDet
 function toPrefs(row: ChildDetail["preferences"]): Preferences {
   return {
     greetingStyle: (row?.greeting_style ?? "cheerful") as Preferences["greetingStyle"],
+    companionName: row?.companion_name ?? "Echo",
+    companionVoiceGender: (row?.companion_voice_gender ?? "female") as Preferences["companionVoiceGender"],
     learningStyle: (row?.learning_style ?? "mixed") as Preferences["learningStyle"],
     tutorTone: (row?.tutor_tone ?? "encouraging") as Preferences["tutorTone"],
     difficultyPreference: (row?.difficulty_preference ?? "balanced") as Preferences["difficultyPreference"],
@@ -181,6 +185,8 @@ function TimetableTab({ id, gradeId, subjects, entries }: { id: string; gradeId?
 function InterestsTab({ id, name, initial, greeting, prefs }: { id: string; name: string; initial: Interest[]; greeting: Preferences["greetingStyle"]; prefs: Preferences }) {
   const [value, setValue] = useState(initial);
   const [style, setStyle] = useState(greeting);
+  const [companion, setCompanion] = useState(prefs.companionName);
+  const [voiceGender, setVoiceGender] = useState(prefs.companionVoiceGender);
   const { pending, result, save, errors } = useSave();
   return (
     <>
@@ -190,6 +196,36 @@ function InterestsTab({ id, name, initial, greeting, prefs }: { id: string; name
         <SectionTitle title="Greeting style" />
         <GreetingPicker value={style} onChange={setStyle} name={name} />
       </div>
+      <div className="mt-8 max-w-sm">
+        <SectionTitle title="Voice companion" description={`The friendly voice that greets ${name} in Kids mode. ${name} can also rename it there.`} />
+        <Field label="Companion name" htmlFor="companionName" error={errors["companionName"]}>
+          <Input id="companionName" value={companion} maxLength={20} onChange={(e) => setCompanion(e.target.value)} aria-invalid={Boolean(errors["companionName"])} />
+        </Field>
+        <fieldset className="mt-4">
+          <legend className="mb-1.5 text-sm font-medium">Voice</legend>
+          <div className="flex gap-2" role="radiogroup">
+            {([
+              ["female", "👩 Female"],
+              ["male", "👨 Male"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={voiceGender === value}
+                onClick={() => setVoiceGender(value)}
+                className={cn(
+                  "rounded-xl border px-4 py-2 text-sm font-medium",
+                  voiceGender === value ? "border-brand-500 bg-brand-50 text-brand-800 dark:bg-brand-950/50 dark:text-brand-200" : "border-border hover:bg-muted",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">{name} can choose among the {voiceGender} voices on their device.</p>
+        </fieldset>
+      </div>
       <SaveBar
         pending={pending}
         result={result}
@@ -197,7 +233,7 @@ function InterestsTab({ id, name, initial, greeting, prefs }: { id: string; name
           save(async () => {
             const a = await updateInterests(id, { interests: value });
             if (!a.ok) return a;
-            const b = await updatePreferences(id, { ...prefs, greetingStyle: style });
+            const b = await updatePreferences(id, { ...prefs, greetingStyle: style, companionName: companion, companionVoiceGender: voiceGender });
             return b.ok ? { ok: true, message: "Interests and greeting saved." } : b;
           })
         }

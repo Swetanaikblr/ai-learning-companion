@@ -1,10 +1,20 @@
 import { PDFDocument } from "pdf-lib";
 import { extractText, getDocumentProxy } from "unpdf";
 import { cleanPageText, needsOcr } from "./text";
+import { extractTranscript, looksLikeTimestampedTranscript } from "./transcript";
 import type { ExtractedPage, ExtractionResult, ImageMimeType, OcrProvider } from "./types";
 
 /** Scanned pages sent to the OCR provider per request. */
 export const OCR_BATCH_PAGES = 10;
+
+/**
+ * Text-less pages skipped without OCR: a few blank or picture-only pages in a
+ * text document (at most 2, or 2% of a long book, and never more than 1 in 10).
+ * More than that means a scanned document, which needs OCR.
+ */
+export function canSkipTextlessPages(textless: number, totalPages: number) {
+  return textless <= Math.max(2, Math.floor(totalPages * 0.02)) && textless * 10 <= totalPages;
+}
 
 export class ExtractionError extends Error {
   constructor(
@@ -31,6 +41,9 @@ export async function extractDocument(bytes: Uint8Array, options: ExtractOptions
       return extractPdf(bytes, options);
     case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
       return extractDocx(bytes);
+    case "text/vtt":
+    case "application/x-subrip":
+      return extractTranscript(new TextDecoder("utf-8", { fatal: false }).decode(bytes), "subtitles");
     case "text/plain":
     case "text/markdown":
       return extractPlainText(bytes, options.mimeType);
@@ -59,7 +72,10 @@ export function sniffMatchesMime(bytes: Uint8Array, mimeType: string): boolean {
       return starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57 && bytes[9] === 0x45; // RIFF....WE(BP)
     case "text/plain":
     case "text/markdown":
+    case "application/x-subrip":
       return !bytes.subarray(0, 4096).includes(0); // no NUL bytes
+    case "text/vtt":
+      return /^\uFEFF?WEBVTT/.test(new TextDecoder().decode(bytes.subarray(0, 16)));
     default:
       return false;
   }
@@ -88,6 +104,13 @@ async function extractPdf(bytes: Uint8Array, options: ExtractOptions): Promise<E
     await options.onProgress?.(`${scanned.length} of ${totalPages} pages have no text layer; running OCR`, {
       pages: compressRanges(scanned),
     });
+    // A few text-less pages (blank or picture-only covers, end pages) are normal: without OCR, skip them.
+    if (!options.ocr && canSkipTextlessPages(scanned.length, totalPages)) {
+      warnings.push(
+        `Skipped page(s) ${compressRanges(scanned)}: no readable text (blank or picture-only). Set ANTHROPIC_API_KEY to read such pages with OCR.`,
+      );
+      return { pages, pageCount: totalPages, ocrPageCount: 0, warnings };
+    }
     if (!options.ocr) {
       throw new ExtractionError(
         `${scanned.length} page(s) are scanned images (${compressRanges(scanned)}) and OCR is not configured. Set ANTHROPIC_API_KEY to enable OCR.`,
@@ -147,6 +170,8 @@ async function extractDocx(bytes: Uint8Array): Promise<ExtractionResult> {
 
 function extractPlainText(bytes: Uint8Array, mimeType: string): ExtractionResult {
   const raw = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+  // A transcript copied from a video page ("0:00" / text lines) keeps its timestamps.
+  if (mimeType === "text/plain" && looksLikeTimestampedTranscript(raw)) return extractTranscript(raw, "timestamped");
   // A form feed marks a page break (e.g. text exported from a PDF).
   const parts = raw.split("\f");
   const paged = parts.length > 1;

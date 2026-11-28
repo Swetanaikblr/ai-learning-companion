@@ -442,4 +442,19 @@ describe("child onboarding and PIN access", () => {
     });
     await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.child_access_devices"), 0));
   });
+
+  test("companion name defaults to Echo, parents can rename it, and odd names are refused", async () => {
+    await asUser(db, PARENT_A, async () => {
+      const [prefs] = await rows("select companion_name, companion_voice from public.child_preferences where child_id = $1", [AARAV]);
+      assert.deepEqual(prefs, { companion_name: "Echo", companion_voice: null });
+      assert.equal(await affected("update public.child_preferences set companion_name = 'Bolt' where child_id = $1", [AARAV]), 1);
+      await rejects(db.query("update public.child_preferences set companion_name = 'R2D2' where child_id = $1", [AARAV]), /companion_name_check/);
+      await rejects(db.query("update public.child_preferences set companion_name = '<b>x</b>' where child_id = $1", [AARAV]), /companion_name_check/);
+      assert.equal(await affected("update public.child_preferences set companion_voice_gender = 'male' where child_id = $1", [AARAV]), 1);
+      await rejects(db.query("update public.child_preferences set companion_voice_gender = 'robot' where child_id = $1", [AARAV]), /companion_voice_gender_check/);
+    });
+    await asUser(db, PARENT_B, async () => {
+      assert.equal(await affected("update public.child_preferences set companion_name = 'Hacked' where child_id = $1", [AARAV]), 0, "another family cannot rename it");
+    });
+  });
 });

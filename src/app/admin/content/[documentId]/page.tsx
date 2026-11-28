@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { formatTimestamp, videoLinkAt } from "@/features/content/ingestion/transcript";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -61,6 +62,13 @@ async function DocumentView({ params, searchParams }: PageProps<"/admin/content/
           <p className="mt-2 text-xs text-muted-foreground">
             Source: {doc.source ?? "—"} · Licence: {doc.license ?? "—"}
           </p>
+          {doc.media_url ? (
+            <p className="mt-1 text-xs">
+              <a href={doc.media_url} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-600 hover:underline">
+                ▶ Watch the video
+              </a>
+            </p>
+          ) : null}
         </div>
         <ArchiveButton documentId={doc.id} archived={Boolean(doc.archived_at)} />
       </div>
@@ -177,7 +185,7 @@ async function DocumentView({ params, searchParams }: PageProps<"/admin/content/
               ) : (
                 <ol className="flex max-h-[36rem] flex-col gap-3 overflow-y-auto pr-1">
                   {chunks.map((c) => {
-                    const meta = (c.metadata ?? {}) as { source?: string };
+                    const meta = (c.metadata ?? {}) as { source?: string; start_seconds?: number; end_seconds?: number };
                     return (
                       <li key={c.id} className="rounded-lg border border-border p-3">
                         <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -185,6 +193,16 @@ async function DocumentView({ params, searchParams }: PageProps<"/admin/content/
                           {c.chapters ? <Badge tone="brand">Ch {c.chapters.chapter_number}</Badge> : <Badge>No chapter</Badge>}
                           {c.topics && c.chapters ? <Badge>{c.chapters.chapter_number}.{c.topics.topic_number} {c.topics.title}</Badge> : null}
                           {pages(c.page_start, c.page_end) ? <span>{pages(c.page_start, c.page_end)}</span> : null}
+                          {typeof meta.start_seconds === "number" ? (
+                            doc.media_url ? (
+                              <a href={videoLinkAt(doc.media_url, meta.start_seconds)} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">
+                                ▶ {formatTimestamp(meta.start_seconds)}
+                                {typeof meta.end_seconds === "number" ? `–${formatTimestamp(meta.end_seconds)}` : ""}
+                              </a>
+                            ) : (
+                              <span>{formatTimestamp(meta.start_seconds)}</span>
+                            )
+                          ) : null}
                           <span>{c.token_count} tokens</span>
                           {meta.source === "ocr" ? <Badge tone="warning">OCR</Badge> : null}
                         </div>

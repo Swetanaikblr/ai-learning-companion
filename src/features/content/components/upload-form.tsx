@@ -66,6 +66,8 @@ export function UploadForm({ catalog, document, capabilities }: Props) {
   const [subjectId, setSubjectId] = useState("");
   const [chapterMode, setChapterMode] = useState<"detect" | "existing" | "new">("detect");
   const [chapterId, setChapterId] = useState("");
+  const [documentType, setDocumentType] = useState("textbook");
+  const isVideo = documentType === "video";
 
   const subjects = useMemo(() => catalog.subjects.filter((s) => s.grade_id === gradeId && s.board_code === "CBSE"), [catalog, gradeId]);
   const chapters = useMemo(() => catalog.chapters.filter((c) => c.subject_id === subjectId), [catalog, subjectId]);
@@ -78,7 +80,7 @@ export function UploadForm({ catalog, document, capabilities }: Props) {
     if (!picked) return setFile(null);
     if (!detectMime(picked)) {
       setFile(null);
-      setResult({ ok: false, error: `“${picked.name}” is not a supported type. Use PDF, Word (.docx), text, Markdown or a scanned image.` });
+      setResult({ ok: false, error: `“${picked.name}” is not a supported type. Use PDF, Word (.docx), text, Markdown, subtitles (.vtt/.srt) or a scanned image.` });
       return;
     }
     if (picked.size > MAX_UPLOAD_BYTES) {
@@ -125,7 +127,8 @@ export function UploadForm({ catalog, document, capabilities }: Props) {
               newChapterTitle: chapterMode === "new" ? text("newChapterTitle") : undefined,
               title: text("title"),
               description: text("description") || undefined,
-              documentType: text("documentType"),
+              documentType,
+              mediaUrl: isVideo ? text("mediaUrl") || undefined : undefined,
               language: text("language") as "en" | "hi",
               source: text("source"),
               license: text("license"),
@@ -224,9 +227,14 @@ export function UploadForm({ catalog, document, capabilities }: Props) {
               ))}
             </Select>
           </Field>
-          <Field label="Chapters" htmlFor="chapterMode" hint="Whole books: chapters and topics are detected from headings such as “Chapter 3” and “3.2 …”.">
-            <Select id="chapterMode" value={chapterMode} onChange={(e) => setChapterMode(e.target.value as typeof chapterMode)}>
-              <option value="detect">Detect chapters from the document</option>
+          <Field
+            label="Chapters"
+            htmlFor="chapterMode"
+            error={err("chapterMode")}
+            hint={isVideo ? "Choose the chapter this video explains." : "Whole books: chapters and topics are detected from headings such as “Chapter 3” and “3.2 …”."}
+          >
+            <Select id="chapterMode" value={chapterMode} onChange={(e) => setChapterMode(e.target.value as typeof chapterMode)} aria-invalid={Boolean(err("chapterMode"))}>
+              <option value="detect" disabled={isVideo}>Detect chapters from the document</option>
               <option value="existing" disabled={!subjectId}>
                 This file is one existing chapter
               </option>
@@ -267,7 +275,15 @@ export function UploadForm({ catalog, document, capabilities }: Props) {
             <Input id="title" name="title" maxLength={200} placeholder="e.g. Science Textbook for Class 8 (2025-26)" aria-invalid={Boolean(err("title"))} />
           </Field>
           <Field label="Type" htmlFor="documentType">
-            <Select id="documentType" name="documentType" defaultValue="textbook">
+            <Select
+              id="documentType"
+              name="documentType"
+              value={documentType}
+              onChange={(e) => {
+                setDocumentType(e.target.value);
+                if (e.target.value === "video" && chapterMode === "detect") setChapterMode("existing");
+              }}
+            >
               {DOCUMENT_TYPES.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
@@ -284,7 +300,26 @@ export function UploadForm({ catalog, document, capabilities }: Props) {
               ))}
             </Select>
           </Field>
-          <Field label="Source" htmlFor="source" error={err("source")} hint="Publisher or where the file came from.">
+          {isVideo ? (
+            <Field
+              label="Video link"
+              htmlFor="mediaUrl"
+              error={err("mediaUrl")}
+              className="sm:col-span-2"
+              hint={
+                <>
+                  Only needed if you have the video&apos;s subtitles or transcript: it lets the tutor learn from what is said in the video. To just add video links (several at once, no file), use{" "}
+                  <Link href="/admin/content/videos" className="font-medium text-brand-600 hover:underline">
+                    Videos
+                  </Link>
+                  .
+                </>
+              }
+            >
+              <Input id="mediaUrl" name="mediaUrl" type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=…" maxLength={500} aria-invalid={Boolean(err("mediaUrl"))} />
+            </Field>
+          ) : null}
+          <Field label="Source" htmlFor="source" error={err("source")} hint={isVideo ? "Channel or organisation that made the video." : "Publisher or where the file came from."}>
             <Input id="source" name="source" maxLength={300} aria-invalid={Boolean(err("source"))} />
           </Field>
           <Field label="Licence or permission" htmlFor="license" error={err("license")} hint="e.g. a licence name or a permission reference.">
@@ -331,7 +366,11 @@ export function UploadForm({ catalog, document, capabilities }: Props) {
                   choose one
                 </button>
               </p>
-              <p className="text-xs text-muted-foreground">PDF (including scanned), Word .docx, .txt, .md, or PNG/JPEG/WebP scans · up to 100 MB</p>
+              <p className="text-xs text-muted-foreground">
+                {isVideo
+                  ? "The video's subtitles (.vtt or .srt) or transcript (.txt, e.g. copied from YouTube's “Show transcript”)"
+                  : "PDF (including scanned), Word .docx, .txt, .md, subtitles .vtt/.srt, or PNG/JPEG/WebP scans · up to 100 MB"}
+              </p>
             </>
           )}
           <input ref={fileInput} type="file" accept={ACCEPT} className="sr-only" onChange={(e) => pickFile(e.target.files?.[0])} aria-label="Choose file" />

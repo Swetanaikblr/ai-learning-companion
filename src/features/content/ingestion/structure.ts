@@ -20,8 +20,12 @@ const CHAPTER_WORD = /^(?:chapter|unit|lesson|अध्याय|पाठ)\s*[-
 const TOPIC_HEADING = /^(\d{1,2})\.(\d{1,2})(?!\.\d)\s*[.:)\-–]?\s+(.{2,100})$/u;
 /** "4 Sorting Materials into Groups": a chapter number followed by its title. */
 const NUMBER_TITLE = /^(\d{1,2})\s+(.{2,90})$/u;
+/** "Heat4", "Nutrition in Animals2": a chapter title with its number glued on (designed chapter openers). */
+const TITLE_NUMBER = /^(\p{L}.{0,88}?)\s?(\d{1,2})$/u;
 /** Table-of-contents entries end with dot leaders or a page number. */
 const TOC_ENTRY = /(?:\.{3,}|…|\s\d{1,4})\s*$/;
+/** A page listing this many chapter headings is a table of contents, not chapter starts. */
+const TOC_PAGE_HEADINGS = 3;
 
 const ROMAN: Record<string, number> = { I: 1, V: 5, X: 10, L: 50 };
 function parseNumber(token: string): number | null {
@@ -75,6 +79,9 @@ function unspace(line: string): string {
 }
 
 const stripTocTail = (t: string) => t.replace(/(?:\s*\.{3,}\s*|\s*…\s*|\s+)\d{1,4}\s*$/, "").replace(/\.{3,}\s*$/, "").trim();
+/** Contents-page titles, also when the page number is glued to the next word ("Wastewater Story 220INDEX"). */
+const tocTitle = (t: string) => stripTocTail(t.replace(/\s+\d{1,4}\p{Lu}+$/u, ""));
+const normTitle = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export interface StructureOptions {
   /** Set when the admin uploaded this file for one chapter: everything belongs to it. */
@@ -95,11 +102,13 @@ interface Line {
   pageStart: number;
   /** Index of the first line of the previous page (or 0). */
   prevPageStart: number;
+  /** The line is on a table-of-contents page. */
+  toc: boolean;
 }
 
 type Event =
-  | { kind: "chapter"; number: number; title: string; inferred: boolean; label: string }
-  | { kind: "topic"; number: number; title: string; label: string }
+  | { kind: "chapter"; number: number; title: string; inferred: boolean; label: string; titleLine?: boolean }
+  | { kind: "topic"; number: number; title: string; label: string; opensChapter?: { number: number; title: string } }
   | { kind: "marker"; label: string };
 
 export function detectStructure(pages: ExtractedPage[], options: StructureOptions = {}): StructureResult {
@@ -110,9 +119,15 @@ export function detectStructure(pages: ExtractedPage[], options: StructureOption
   // Flatten pages into lines, remembering page boundaries.
   const lines: Line[] = [];
   let prevStart = 0;
+  let previousWasToc = false;
   for (const page of pages) {
     const start = lines.length;
-    for (const raw of page.text.split("\n")) lines.push({ text: unspace(raw.trim()), page: page.number, pageStart: start, prevPageStart: prevStart });
+    const texts = page.text.split("\n").map((raw) => unspace(raw.trim()));
+    const headings = texts.filter((t) => t.length <= 120 && CHAPTER_WORD.test(t)).length;
+    // Many chapter headings on one page, or the last few on the page after the contents started.
+    const toc: boolean = headings >= TOC_PAGE_HEADINGS || (previousWasToc && headings > 0);
+    previousWasToc = toc;
+    for (const text of texts) lines.push({ text, page: page.number, pageStart: start, prevPageStart: prevStart, toc });
     prevStart = start;
   }
   const nextNonEmpty = (i: number) => {
@@ -137,7 +152,20 @@ export function detectStructure(pages: ExtractedPage[], options: StructureOption
     // Explicit chapter heading (or a table-of-contents entry, or a cross-reference).
     const m = text.length <= 120 ? CHAPTER_WORD.exec(text) : null;
     const chapterNumber = m ? parseNumber(m[1]) : null;
-    if (m && chapterNumber !== null) {
+    if (m && chapterNumber !== null && lines[i].toc) {
+      // Contents page: remember the title, never start a chapter here.
+      const inline = m[2].replace(/^\s*[-–—:.)]\s*/, "").trim();
+      const j = inline ? -1 : nextNonEmpty(i);
+      const title = tocTitle(inline || (j >= 0 ? lines[j].text : ""));
+      if (title && isTitleLike(title) && !CHAPTER_WORD.test(title)) {
+        tocTitles.set(chapterNumber, title);
+        if (j >= 0) consumed.add(j);
+      }
+      continue;
+    }
+    // Chapters only move forward: "Chapter 3" after chapter 5 is a cross-reference.
+    const backwards = !fixedChapter && current !== null && chapterNumber !== null && chapterNumber <= current;
+    if (m && chapterNumber !== null && !backwards) {
       const rest = m[2];
       const titled = /^\s*[-–—:.)]?\s+(\S.*)$|^\s*[-–—:)]\s*(\S.*)$/u.exec(rest);
       const inlineTitle = (titled?.[1] ?? titled?.[2] ?? "").trim();
@@ -182,16 +210,35 @@ export function detectStructure(pages: ExtractedPage[], options: StructureOption
       const [, chapterPart, topicPart, rawTitle] = t;
       const cn = Number(chapterPart);
       const tn = Number(topicPart);
-      let title = rawTitle.trim();
-      if (!isTitleLike(title) || !/^[\p{Lu}\p{Lo}"'(]/u.test(title)) continue;
+      // Drop a figure caption glued onto the heading ("Food from AnimalsFig. 1.10 (a) : …").
+      let title = rawTitle.trim().replace(/(?<=\p{Ll})(?:Fig\.|Figure|Table)\s.*$/u, "").trim();
+      if (!isTitleLike(title) || !/^[\p{Lu}\p{Lo}"'(]/u.test(title) || /^\(\s*\p{Ll}/u.test(title)) continue;
 
-      const startsNextChapter = !fixedChapter && cn !== current && tn === 1 && (current === null ? cn <= 30 : cn > current && cn <= current + 2);
+      // Usually the "N.1" section; "N.2"/"N.3" also start the next chapter when N.1 was not recognised.
+      const startsNextChapter =
+        !fixedChapter &&
+        cn !== current &&
+        (current === null ? cn <= 30 && tn === 1 : (cn === current + 1 && tn <= 3) || (cn === current + 2 && tn === 1));
       if (cn !== current && !startsNextChapter) continue;
 
       // Join an all-caps title that wraps onto the next line ("1.3 PLANT PARTS AND ANIMAL" / "PRODUCTS AS FOOD").
       const j = i + 1;
-      if (j < lines.length && /^[A-Z][A-Z0-9 ,:'’()&-]*$/.test(title) && /^[A-Z][A-Z0-9 ,:'’()&?-]{1,40}$/.test(lines[j].text) && !TOPIC_HEADING.test(lines[j].text) && !CHAPTER_WORD.test(lines[j].text)) {
-        title = `${title} ${lines[j].text}`;
+      const next = j < lines.length ? lines[j].text : "";
+      const allCapsWrap = /^[A-Z][A-Z0-9 ,:'’()&-]*$/.test(title) && /^[A-Z][A-Z0-9 ,:'’()&?-]{1,40}$/.test(next);
+      // Or a short capitalised continuation ("1.2 Basic Practices of Crop" / "Production", "Where do Microorganisms" / "Live?").
+      // Only when the title looks unfinished (ends with a small word), or the rest is one word or a question;
+      // otherwise the next line is a sub-heading ("Parts of the Cell" / "Cell Membrane").
+      const shortWrap =
+        title !== title.toUpperCase() &&
+        next.length <= 35 &&
+        next.split(/\s+/).length <= 4 &&
+        /^\p{Lu}[\p{L}\-’' ]*\??$/u.test(next) &&
+        !/^(?:Activity|Fig|Figure|Table|Exercises?|Keywords?)\b/i.test(next) &&
+        (/\b(?:of|and|or|by|a|an|the|in|to|for|with|on|from|through|do|does|are|is|its|as|at|into)$/i.test(title) ||
+          !/\s/.test(next) ||
+          next.endsWith("?"));
+      if (next && (allCapsWrap || shortWrap) && !TOPIC_HEADING.test(next) && !CHAPTER_WORD.test(next)) {
+        title = `${title} ${next}`;
         consumed.add(j);
       }
 
@@ -199,20 +246,51 @@ export function detectStructure(pages: ExtractedPage[], options: StructureOption
         // Where does the chapter begin? A "N Title" line just before, else the top of this page.
         let start = i;
         let chapterTitle = "";
+        let titleLine = false;
         const { pageStart, prevPageStart } = lines[i];
+        const toc = tocTitles.get(cn);
         for (let k = i - 1; k > lastBoundary && k >= prevPageStart; k--) {
+          // The contents title on its own line, possibly drawn twice ("SOUNDSOUND").
+          const own = lines[k].text;
+          const half = own.length % 2 === 0 && own.slice(0, own.length / 2) === own.slice(own.length / 2) ? own.slice(0, own.length / 2) : own;
+          if (toc && normTitle(half) === normTitle(toc)) {
+            start = k;
+            chapterTitle = toc;
+            titleLine = true;
+            break;
+          }
           const nt = NUMBER_TITLE.exec(lines[k].text);
           if (nt && Number(nt[1]) === cn && isHeadingTitle(nt[2])) {
             start = k;
             chapterTitle = nt[2];
+            titleLine = true;
             break;
+          }
+          // "Heat4": accepted when it matches the contents title, or is glued (no space) without contents.
+          const tn2 = TITLE_NUMBER.exec(lines[k].text);
+          if (tn2 && Number(tn2[2]) === cn && isHeadingTitle(tn2[1])) {
+            const matchesToc = toc
+              ? normTitle(toc).startsWith(normTitle(tn2[1])) || normTitle(tn2[1]).startsWith(normTitle(toc))
+              : !/\s\d{1,2}$/.test(lines[k].text);
+            if (matchesToc) {
+              start = k;
+              chapterTitle = tn2[1];
+              titleLine = true;
+              break;
+            }
           }
         }
         if (start === i && lastBoundary < pageStart) start = pageStart;
-        if (!events.has(start) || events.get(start)?.kind === "marker") {
-          events.set(start, { kind: "chapter", number: cn, title: chapterTitle, inferred: true, label: "" });
-        }
         current = cn;
+        if (start === i) {
+          // The section heading is the first line of the chapter: the topic event opens the chapter too.
+          events.set(i, { kind: "topic", number: tn, title, label: `${cn}.${tn} ${tidyTitle(title)}`, opensChapter: { number: cn, title: chapterTitle } });
+          lastBoundary = i;
+          continue;
+        }
+        if (!events.has(start) || events.get(start)?.kind === "marker") {
+          events.set(start, { kind: "chapter", number: cn, title: chapterTitle, inferred: true, label: "", titleLine });
+        }
       }
       events.set(i, { kind: "topic", number: tn, title, label: `${cn}.${tn} ${tidyTitle(title)}` });
       lastBoundary = i;
@@ -221,8 +299,13 @@ export function detectStructure(pages: ExtractedPage[], options: StructureOption
 
   // Resolve chapter titles (body, then table of contents) and labels. A body title that is
   // the start of the contents title was wrapped onto a second line, so the full one wins.
-  const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const norm = normTitle;
   for (const event of events.values()) {
+    if (event.kind === "topic" && event.opensChapter) {
+      const toc = tocTitles.get(event.opensChapter.number) ?? "";
+      event.opensChapter.title = tidyTitle(event.opensChapter.title || toc);
+      continue;
+    }
     if (event.kind !== "chapter") continue;
     const toc = tocTitles.get(event.number) ?? "";
     const body = event.title;
@@ -280,12 +363,17 @@ export function detectStructure(pages: ExtractedPage[], options: StructureOption
         if (!fixedTopic) topic = null;
         ensureChapter(chapter);
         // An inferred start at the top of a page is not itself a heading line: keep that line as text.
-        if (event.inferred && !NUMBER_TITLE.test(line.text)) {
+        if (event.inferred && !event.titleLine) {
           pushBlock(event.label, line.page, true);
           buffer.push(line.text);
           continue;
         }
-      } else if (event.kind === "topic" && chapter) {
+      } else if (event.kind === "topic" && event.opensChapter) {
+        chapter = { ...event.opensChapter };
+        ensureChapter(chapter);
+        pushBlock(chapter.title ? `Chapter ${chapter.number}: ${chapter.title}` : `Chapter ${chapter.number}`, line.page, true);
+      }
+      if (event.kind === "topic" && chapter) {
         topic = { number: event.number, title: tidyTitle(event.title) };
         const entry = ensureChapter(chapter);
         if (!entry.topics.some((x) => x.number === topic!.number)) entry.topics.push({ ...topic });

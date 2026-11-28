@@ -86,7 +86,8 @@ export async function getKidSession() {
     .eq("is_active", true)
     .maybeSingle();
   if (!child) return null;
-  return { child, deviceId: device.id };
+  // `sessionExp` identifies this sign-in (used to greet the child once per sign-in).
+  return { child, deviceId: device.id, sessionExp: payload.exp };
 }
 
 export async function requireKidSession() {

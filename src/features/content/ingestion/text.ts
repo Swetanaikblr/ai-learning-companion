@@ -18,11 +18,34 @@ export function estimateTokens(text: string): number {
   return Math.max(1, Math.ceil(other / 4 + devanagari / 2.5));
 }
 
+/**
+ * Some PDFs fake bold text by drawing it several times, which extracts as
+ * "CCCCChapterhapterhapter…" or the same line repeated. Collapses text repeated
+ * 4+ times in a row (real words never repeat like that); digits only when the
+ * whole number is a repetition ("1313131313" -> "13", but "10000" stays).
+ */
+export function repairFakeBold(text: string): string {
+  const lines = text.split("\n");
+  const kept: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    let run = 1;
+    while (i + run < lines.length && lines[i + run].trim() === lines[i].trim() && lines[i].trim()) run++;
+    kept.push(lines[i]);
+    if (run >= 3) i += run - 1;
+  }
+  return kept
+    .join("\n")
+    .replace(/(.{1,80}?)\1{3,}/gu, (match, unit: string) => (/\p{L}/u.test(unit) ? unit : match))
+    // "?????", "!!!!!", "-----" (dot leaders "....." are left alone)
+    .replace(/([?!\-–—])\1{3,}/g, "$1")
+    // "1 11 11 11 11 1" is "11" drawn five times with spacing between copies; "2.12.12.12.1" is "2.1".
+    .replace(/(?<![\d.])(\d(?:[ .]?\d){0,3})\1{3,}(?![\d])/g, (_, unit: string) => unit.replace(/ /g, ""));
+}
+
 /** Cleans one page of extracted text while keeping paragraph breaks. */
 export function cleanPageText(raw: string): string {
   return (
-    raw
-      .normalize("NFC")
+    repairFakeBold(raw.normalize("NFC"))
       .replace(/\r\n?/g, "\n")
       .replace(/[  -   　]/g, " ")
       .replace(/[­​﻿]/g, "") // soft hyphen, zero-width space, BOM (keep ZWJ/ZWNJ for Indic scripts)

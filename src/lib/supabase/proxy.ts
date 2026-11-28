@@ -11,7 +11,7 @@ const ADMIN_PREFIXES = ["/admin"];
 /** Pages for signed-out visitors: signed-in parents go to the dashboard. */
 const GUEST_ONLY = ["/login", "/signup"];
 /** Child-only areas: require a valid Kids-mode session cookie. */
-const CHILD_PREFIXES = ["/kids/home"];
+const CHILD_PREFIXES = ["/kids/home", "/kids/tutor", "/kids/watch", "/kids/move"];
 
 const matches = (path: string, prefixes: string[]) =>
   prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));

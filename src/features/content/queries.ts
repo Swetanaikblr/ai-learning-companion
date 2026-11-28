@@ -86,7 +86,11 @@ export async function getRepositoryOverview() {
   const docById = new Map(documentRows.map((d) => [d.id, d]));
   return CONTENT_GRADES.map((gradeId) => {
     const gradeDocs = documentRows.filter((d) => d.grade_id === gradeId && !d.archived_at);
-    const gradeVersions = versionRows.filter((v) => docById.get(v.document_id)?.grade_id === gradeId);
+    // Archived documents are out of the library, so their old failures no longer need attention.
+    const gradeVersions = versionRows.filter((v) => {
+      const doc = docById.get(v.document_id);
+      return doc?.grade_id === gradeId && !doc.archived_at;
+    });
     return {
       gradeId,
       documents: gradeDocs.length,
@@ -152,3 +156,16 @@ export async function getDocumentDetail(documentId: string, selectedVersionId?: 
   };
 }
 export type DocumentDetail = NonNullable<Awaited<ReturnType<typeof getDocumentDetail>>>;
+
+/** Video links, newest chapters first, for the admin Videos page. */
+export async function listVideoLinks(filter: { gradeId?: number; includeArchived?: boolean } = {}) {
+  let query = academic()
+    .from("video_links")
+    .select("id, grade_id, url, title, start_seconds, language, source, license, archived_at, created_at, subjects!video_links_subject_fkey(name), chapters!video_links_chapter_fkey(chapter_number, title), topics!video_links_topic_fkey(topic_number, title)")
+    .order("grade_id")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (filter.gradeId) query = query.eq("grade_id", filter.gradeId);
+  if (!filter.includeArchived) query = query.is("archived_at", null);
+  return must(await query, "Load video links") ?? [];
+}

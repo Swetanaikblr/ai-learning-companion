@@ -573,6 +573,87 @@ describe("failures and retries", () => {
   });
 });
 
+describe("explanation videos", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:00:00.000 --> 00:00:06.000",
+    "Hello! Today we learn how a push or a pull changes the motion of a ball.",
+    "",
+    "00:00:06.000 --> 00:00:30.000",
+    "When you kick a football, your foot applies a force. The ball starts moving.",
+    "",
+    "00:01:10.000 --> 00:01:40.000",
+    "Pressure is force acting on a unit area. A sharp knife has a tiny area, so it cuts easily with high pressure.",
+    "",
+  ].join("\n");
+  const videoFile = (text: string): SampleFile => ({
+    entry: { source: "video.vtt", format: "txt", gradeId: 8, subjectCode: "SCI", title: "Video: Force and pressure explained", documentType: "video", language: "en" } as SampleEntry,
+    fileName: "force-and-pressure.vtt",
+    mimeType: "text/vtt",
+    bytes: new TextEncoder().encode(text),
+    pageTexts: [],
+  });
+
+  test("a subtitle file becomes timed chunks in its chapter, and search returns the video link and moment", async () => {
+    const chapter = await chapterFor(8, "SCI", 2);
+    const file = videoFile(vtt);
+    const version = await upload(file, { chapterId: chapter.id });
+    await asService(() =>
+      db.query("update academic.content_documents set media_url = $1 where id = $2", ["https://www.youtube.com/watch?v=abcdef123", version.document_id]),
+    );
+    const result = await processContentVersion(version.id, deps(file));
+    assert.equal(result.status, "ready", JSON.stringify(result));
+
+    const chunks = await rows<{ page_start: number | null; chapter_id: string; metadata: { start_seconds?: number } }>(
+      "select page_start, chapter_id, metadata from academic.content_chunks where version_id = $1 order by chunk_index",
+      [version.id],
+    );
+    assert.ok(chunks.length >= 1);
+    assert.ok(chunks.every((c) => c.page_start === null && c.chapter_id === chapter.id), "videos have no pages and stay in their chapter");
+    assert.equal(chunks[0].metadata.start_seconds, 0);
+
+    const found = (await search(8, "sharp knife pressure area")) as unknown as { document_id: string; document_type: string; media_url: string; start_seconds: number }[];
+    const hit = found.find((r) => r.document_id === version.document_id);
+    assert.ok(hit, "the video is searchable in its grade");
+    assert.equal(hit.document_type, "video");
+    assert.equal(hit.media_url, "https://www.youtube.com/watch?v=abcdef123");
+    assert.equal(typeof hit.start_seconds, "number");
+    assert.equal((await search(7, "sharp knife pressure area")).some((r) => r.document_id === version.document_id), false, "never in another grade");
+  });
+
+  test("video links stay inside their class, and only admins can add them", async () => {
+    const chapter = await chapterFor(8, "SCI", 2);
+    const sci8 = await subjectId(8, "SCI");
+    const sci7 = await subjectId(7, "SCI");
+    const insert = (grade: number, subject: string) =>
+      db.query(
+        "insert into academic.video_links (grade_id, subject_id, chapter_id, title, url) values ($1, $2, $3, 'Pressure demo', 'https://youtu.be/abcdef1')",
+        [grade, subject, chapter.id],
+      );
+    await assert.rejects(asService(() => insert(7, sci7)), /video_links_chapter_fkey/, "a class 8 chapter cannot be filed under class 7");
+    await assert.rejects(asService(() => insert(7, sci8)), /video_links_subject_fkey/, "a class 8 subject cannot be filed under class 7");
+    await asService(() => insert(8, sci8));
+    await assert.rejects(asService(() => insert(8, sci8)), /video_links_unique_idx/, "the same link twice on one chapter");
+    await assert.rejects(asUser(db, PARENT_A, () => db.query(
+      "insert into academic.video_links (grade_id, subject_id, chapter_id, title, url) values (8, $1, $2, 'x', 'https://youtu.be/zzzzzz1')", [sci8, chapter.id],
+    )), /row-level security/);
+    const seen = (await asUser(db, PARENT_A, () => db.query("select title from academic.video_links"))) as { rows: { title: string }[] };
+    assert.deepEqual(seen.rows.map((r) => r.title), ["Pressure demo"], "signed-in users can read active links");
+    await assert.rejects(asService(() => db.query(
+      "insert into academic.video_links (grade_id, subject_id, chapter_id, title, url) values (8, $1, $2, 'bad', 'javascript:alert(1)')", [sci8, chapter.id],
+    )), /video_links_url_check/);
+  });
+
+  test("only https video links are accepted", async () => {
+    const version = (await rows<{ document_id: string }>("select document_id from academic.content_versions limit 1"))[0];
+    await assert.rejects(
+      asService(() => db.query("update academic.content_documents set media_url = 'javascript:alert(1)' where id = $1", [version.document_id])),
+      /media_url_check/,
+    );
+  });
+});
+
 describe("access control", () => {
   test("only administrators can see versions, logs and original files", async () => {
     await db.query(

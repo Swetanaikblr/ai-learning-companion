@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ChildEditor } from "@/features/children/components/child-editor";
 import { BOARDS } from "@/features/children/options";
 import { getChildDetail, listSubjectOptions } from "@/features/children/queries";
+import { ChatReport, getChildChatReport } from "@/features/tutor/parent";
 import { requireParent } from "@/lib/auth/parent";
 
 export const metadata: Metadata = { title: "Child profile" };
@@ -35,6 +36,8 @@ async function ChildProfile({ params, searchParams }: PageProps<"/children/[chil
 
   const { child } = detail;
   const name = child.display_name || child.first_name;
+  const report = await getChildChatReport(ctx.supabase, child.id);
+  const companionName = detail.preferences?.companion_name ?? "Echo";
 
   return (
     <>
@@ -62,6 +65,7 @@ async function ChildProfile({ params, searchParams }: PageProps<"/children/[chil
       ) : null}
 
       <ChildEditor detail={detail} subjects={subjects} initialTab={typeof query.tab === "string" ? query.tab : undefined} />
+      <ChatReport name={name} companionName={companionName} report={report} />
     </>
   );
 }

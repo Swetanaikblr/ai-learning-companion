@@ -1,130 +1,123 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { activityMeta } from "@/features/children/options";
-import { switchProfile } from "@/features/kids/actions";
-import { buildGreeting, nowInTimezone } from "@/features/kids/greeting";
+import { CompanionHome } from "@/features/companion/components/companion-home";
+import { getCompanionState } from "@/features/companion/server";
 import { requireKidSession } from "@/features/kids/session";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { isTutorConfigured } from "@/features/tutor/service";
+
+const MOODS = [
+  { key: "study", title: "Study", hint: "Textbooks & notes", emoji: "📚", href: "/kids/tutor", tone: "from-sky-50 to-indigo-50 border-indigo-100" },
+  { key: "draw", title: "Draw", hint: "Freehand sketchpad", emoji: "🎨", href: null, tone: "from-violet-50 to-fuchsia-50 border-violet-100" },
+  { key: "watch", title: "Watch", hint: "Approved videos", emoji: "▶️", href: "/kids/watch", tone: "from-rose-50 to-pink-50 border-rose-100" },
+  { key: "move", title: "Move", hint: "5-min stretch break", emoji: "🤸", href: "/kids/move", tone: "from-emerald-50 to-teal-50 border-emerald-100" },
+  { key: "guide", title: "Ask Guide", hint: "Step-by-step help", emoji: "💬", href: "/kids/tutor?guide=1", tone: "from-amber-50 to-orange-50 border-amber-100" },
+  { key: "explore", title: "Explore", hint: "Calculator & reads", emoji: "🔍", href: null, tone: "from-cyan-50 to-sky-50 border-cyan-100" },
+] as const;
 
 async function KidHome() {
-  const { child } = await requireKidSession();
-  const admin = createAdminClient();
-  const timezone = child.families?.timezone ?? "Asia/Kolkata";
-  const now = nowInTimezone(timezone);
-
-  // Admin client: every query is scoped to the verified child id.
-  const [{ data: prefs }, { data: today }, { data: subjects }, { data: interests }] = await Promise.all([
-    admin.from("child_preferences").select("*").eq("child_id", child.id).single(),
-    admin
-      .from("timetable_entries")
-      .select("id, title, activity_type, start_time, end_time")
-      .eq("child_id", child.id)
-      .eq("day_of_week", now.day)
-      .eq("is_active", true)
-      .order("start_time"),
-    admin.from("child_subjects").select("subject_id").eq("child_id", child.id),
-    admin.from("child_interests").select("interest").eq("child_id", child.id),
-  ]);
-  const { data: subjectNames } = await admin
-    .schema("academic")
-    .from("subjects")
-    .select("id, name")
-    .in("id", (subjects ?? []).map((s) => s.subject_id))
-    .order("display_order");
-
-  const name = child.display_name || child.first_name;
-  const greeting = buildGreeting(prefs?.greeting_style ?? "cheerful", name, now.hour);
-  const next = (today ?? []).find((e) => e.end_time.slice(0, 5) > now.time);
+  const { child, sessionExp } = await requireKidSession();
+  const state = await getCompanionState(child);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-      <header className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-white text-4xl shadow-md dark:bg-slate-800" aria-hidden>
-            {child.avatar_emoji}
-          </span>
-          <div>
-            <h1 className="text-2xl font-bold sm:text-3xl">{greeting.title}</h1>
-            <p className="text-slate-600 dark:text-slate-300">{greeting.subtitle}</p>
-          </div>
+    <CompanionHome
+      childId={child.id}
+      sessionKey={String(sessionExp)}
+      childName={state.name}
+      avatar={child.avatar_emoji}
+      clock={state.clock}
+      dayPart={state.dayPart}
+      companion={state.companion}
+      greeting={state.greeting}
+      suggestions={state.suggestions}
+      aiReady={isTutorConfigured()}
+    >
+      <section className="mt-8">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">What are you in the mood for?</h2>
+          <span className="text-xs text-slate-400">Safe personal space</span>
         </div>
-        <form action={switchProfile}>
-          <button type="submit" className="rounded-full bg-white/80 px-4 py-2 text-sm font-semibold shadow-sm hover:bg-white dark:bg-slate-800">
-            Switch
-          </button>
-        </form>
-      </header>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Tile emoji="🎯" title="Today's goal" value={`${prefs?.daily_study_goal_minutes ?? 60} min`} />
-        <Tile emoji="⏱️" title="Study bursts" value={`${prefs?.session_length_minutes ?? 30} min`} hint={`Break every ${prefs?.break_interval_minutes ?? 25} min`} />
-        <Tile emoji="⏭️" title="Up next" value={next ? next.title : "Free time!"} hint={next ? `${next.start_time.slice(0, 5)}–${next.end_time.slice(0, 5)}` : undefined} />
-      </div>
-
-      <section className="rounded-3xl bg-white/80 p-6 shadow-sm dark:bg-slate-800/70">
-        <h2 className="mb-4 text-lg font-bold">Today&apos;s plan</h2>
-        {today?.length ? (
-          <ol className="flex flex-col gap-2">
-            {today.map((e) => {
-              const done = e.end_time.slice(0, 5) <= now.time;
-              return (
-                <li key={e.id} className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${done ? "opacity-50" : "bg-amber-50 dark:bg-slate-700/60"}`}>
-                  <span className="text-2xl" aria-hidden>{activityMeta(e.activity_type).emoji}</span>
-                  <span className="flex-1 font-semibold">{e.title}</span>
-                  <span className="text-sm tabular-nums text-slate-500 dark:text-slate-300">{e.start_time.slice(0, 5)}–{e.end_time.slice(0, 5)}</span>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <p className="text-slate-600 dark:text-slate-300">Nothing planned today. Enjoy! 🎉</p>
-        )}
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {MOODS.map((m) => {
+            const body = (
+              <>
+                <span className="text-3xl" aria-hidden>{m.emoji}</span>
+                <span className="font-bold text-slate-800">{m.title}</span>
+                <span className="text-xs text-slate-500">{m.hint}</span>
+                {!m.href ? <span className="mt-1 rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-slate-500">Coming soon</span> : null}
+              </>
+            );
+            const cls = `flex h-full flex-col items-center gap-1 rounded-2xl border bg-gradient-to-b ${m.tone} px-3 py-4 text-center shadow-sm transition`;
+            return (
+              <li key={m.key}>
+                {m.href ? (
+                  <Link href={m.href} className={`${cls} hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-indigo-400`}>
+                    {body}
+                  </Link>
+                ) : (
+                  <div className={`${cls} opacity-70`} aria-disabled>
+                    {body}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <section className="rounded-3xl bg-white/80 p-6 shadow-sm dark:bg-slate-800/70">
-          <h2 className="mb-3 text-lg font-bold">My subjects</h2>
-          <ul className="flex flex-wrap gap-2">
-            {(subjectNames ?? []).map((s) => (
-              <li key={s.id} className="rounded-full bg-sky-100 px-3 py-1 text-sm font-semibold text-sky-900 dark:bg-sky-900/50 dark:text-sky-100">{s.name}</li>
-            ))}
-          </ul>
-        </section>
-        <section className="rounded-3xl bg-white/80 p-6 shadow-sm dark:bg-slate-800/70">
-          <h2 className="mb-3 text-lg font-bold">Things I love</h2>
-          <ul className="flex flex-wrap gap-2">
-            {(interests ?? []).length ? (interests ?? []).map((i) => (
-              <li key={i.interest} className="rounded-full bg-pink-100 px-3 py-1 text-sm font-semibold text-pink-900 dark:bg-pink-900/40 dark:text-pink-100">{i.interest}</li>
-            )) : <li className="text-sm text-slate-500">Tell a parent what you love!</li>}
-          </ul>
-        </section>
-      </div>
-
-      {prefs?.health_reminders_enabled ? (
-        <p className="rounded-2xl bg-emerald-100 px-4 py-3 text-sm font-medium text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100">
-          💧 Remember: sip water, rest your eyes every 20 minutes and stretch when you take a break.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function Tile({ emoji, title, value, hint }: { emoji: string; title: string; value: string; hint?: string }) {
-  return (
-    <div className="rounded-3xl bg-white/80 p-5 shadow-sm dark:bg-slate-800/70">
-      <p className="text-sm font-medium text-slate-500 dark:text-slate-300"><span aria-hidden>{emoji}</span> {title}</p>
-      <p className="mt-1 text-xl font-bold">{value}</p>
-      {hint ? <p className="text-xs text-slate-500 dark:text-slate-400">{hint}</p> : null}
-    </div>
+      <section className="mt-8 grid gap-4 md:grid-cols-[2fr_1fr]">
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <h2 className="mb-3 font-bold">Today&apos;s plan</h2>
+          {state.plan.length ? (
+            <ol className="flex flex-col gap-2">
+              {state.plan.map((e) => (
+                <li
+                  key={e.id}
+                  className={`flex items-center gap-3 rounded-2xl px-4 py-2.5 ${e.now ? "bg-indigo-50 ring-1 ring-indigo-200" : e.done ? "opacity-50" : "bg-slate-50"}`}
+                >
+                  <span className="text-xl" aria-hidden>{activityMeta(e.activity_type).emoji}</span>
+                  <span className="flex-1 font-semibold">{e.title}</span>
+                  {e.now ? <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Now</span> : null}
+                  <span className="text-sm tabular-nums text-slate-500">
+                    {e.start_time.slice(0, 5)}–{e.end_time.slice(0, 5)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm text-slate-500">Nothing planned today. Enjoy! 🎉</p>
+          )}
+        </div>
+        <div className="flex flex-col gap-3">
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
+            <p className="text-xs font-semibold text-slate-500">🎯 Today&apos;s goal</p>
+            <p className="text-xl font-bold">{state.prefs.dailyGoal} min</p>
+            <p className="text-xs text-slate-500">
+              Study bursts of {state.prefs.sessionLength} min · break every {state.prefs.breakEvery} min
+            </p>
+          </div>
+          {state.prefs.healthReminders ? (
+            <p className="rounded-3xl bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900">
+              💧 Sip water, rest your eyes every 20 minutes and stretch on breaks.
+            </p>
+          ) : null}
+        </div>
+      </section>
+    </CompanionHome>
   );
 }
 
 export default function KidHomePage() {
   return (
-    <main className="px-4 py-8 sm:py-12">
-      <Suspense fallback={<div className="flex justify-center py-20"><Spinner className="h-8 w-8" /></div>}>
-        <KidHome />
-      </Suspense>
-    </main>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center">
+          <Spinner className="h-8 w-8" />
+        </div>
+      }
+    >
+      <KidHome />
+    </Suspense>
   );
 }

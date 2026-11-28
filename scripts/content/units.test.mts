@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { buildChunks } from "../../src/features/content/ingestion/chunk";
 import { embeddingBatches } from "../../src/features/content/ingestion/pipeline";
-import { compressRanges, sniffMatchesMime } from "../../src/features/content/ingestion/extract";
+import { canSkipTextlessPages, compressRanges, sniffMatchesMime } from "../../src/features/content/ingestion/extract";
 import { detectStructure } from "../../src/features/content/ingestion/structure";
 import { cleanPageText, estimateTokens, needsOcr, stripRunningHeaders } from "../../src/features/content/ingestion/text";
 import type { ExtractedPage } from "../../src/features/content/ingestion/types";
@@ -20,6 +20,25 @@ describe("text cleanup", () => {
     const pages = [1, 2, 3].map((n) => page(n, `Science Class 8\n${n}\nBody text on page ${n} about forces.`));
     const { pages: cleaned } = stripRunningHeaders(pages);
     assert.deepEqual(cleaned.map((p) => p.text), [1, 2, 3].map((n) => `Body text on page ${n} about forces.`));
+  });
+
+  test("repairs text from PDFs that fake bold by drawing it several times", () => {
+    assert.equal(
+      cleanPageText("CCCCChapterhapterhapterhapterhapter 1313131313\nNutrition in PlantsNutrition in PlantsNutrition in PlantsNutrition in Plants1"),
+      "Chapter 13\nNutrition in Plants1",
+    );
+    assert.equal(cleanPageText("2.12.12.12.12.1 DIFFERENT WAYS\nNutrition in Animals 1 11 11 11 11 1"), "2.1 DIFFERENT WAYS\nNutrition in Animals 11");
+    assert.equal(cleanPageText("Fig. 1.4\nFig. 1.4\nFig. 1.4\nWhy Do We Respire?????\nGrass-----eating"), "Fig. 1.4\nWhy Do We Respire?\nGrass-eating");
+    // Real text is untouched.
+    assert.equal(cleanPageText("It weighs 10000 kg. Mississippi... Hmm, 1000 and 2.5"), "It weighs 10000 kg. Mississippi... Hmm, 1000 and 2.5");
+  });
+
+  test("allows a couple of blank pages without OCR, but not a scanned book", () => {
+    assert.equal(canSkipTextlessPages(1, 236), true);
+    assert.equal(canSkipTextlessPages(4, 236), true);
+    assert.equal(canSkipTextlessPages(5, 236), false);
+    assert.equal(canSkipTextlessPages(1, 10), true);
+    assert.equal(canSkipTextlessPages(2, 2), false, "a fully scanned short file still needs OCR");
   });
 
   test("detects pages that need OCR", () => {
@@ -78,6 +97,46 @@ describe("structure detection", () => {
     assert.equal(blocks.find((b) => b.text.startsWith("What did you eat"))?.chapterNumber, 1);
     assert.equal(blocks.find((b) => b.text.includes("keep in mind"))?.chapterNumber, 1);
     assert.equal(blocks.find((b) => b.text.startsWith("We live in many places"))?.chapterNumber, 2);
+  });
+
+  test("older NCERT layout: contents page never starts chapters, openers like 'Heat4', cross-references ignored", () => {
+    const { outline, blocks } = detectStructure([
+      page(1, "CONTENTS\nChapter 1\nNutrition in Plants 1\nChapter 2\nNutrition in Animals 11\nChapter 3\nHeat 24"),
+      page(2, "Chapter 17\nForests: Our Lifeline 208\nChapter 18\nWastewater Story 220INDEX"),
+      page(3, "Nutrition in Plants1\nIn Class VI you learnt that food is essential.\n1.1 MODE OF NUTRITION IN PLANTS\nPlants make food."),
+      page(4, "Nutrition in Animals2\nYou have learnt in\nChapter 1\nThat plants make food.\n2.2 DIGESTION IN HUMANS\nFood is digested."),
+      page(5, "Heat4\nIn Chapter 3 you learnt about wool.\n4.1 HOT AND COLD\nSome things are hot."),
+      page(6, "Some text about heat.\n3.1 COLD THINGS\nNot a new chapter: chapter numbers only move forward."),
+    ]);
+    assert.deepEqual(
+      outline.map((c) => [c.number, c.title, c.topics.map((t) => t.number)]),
+      [
+        [1, "Nutrition in Plants", [1]],
+        [2, "Nutrition in Animals", [2]],
+        [4, "Heat", [1]],
+      ],
+    );
+    assert.equal(blocks.find((b) => b.text.startsWith("In Class VI"))?.chapterNumber, 1);
+    assert.equal(blocks.find((b) => b.text.startsWith("You have learnt"))?.chapterNumber, 2);
+    assert.equal(blocks.find((b) => b.text.startsWith("Some text about heat"))?.chapterNumber, 4);
+  });
+
+  test("a chapter whose first section heads a page, wrapped titles, and captions that are not topics", () => {
+    const { outline, blocks } = detectStructure([
+      page(1, "Contents\nChapter 12\nFriction 146\nChapter 13\nSound 158\nChapter 14\nLight 174"),
+      page(2, "12.1 Force of Friction\nText about friction.\n12.2 Basic Practices of Crop\nProduction\nMore text.\n12.3 Parts of the Cell\nCell Membrane\nThe membrane text."),
+      page(3, "Fig. 12.4 (a, b, c) shows different cells.\n12.4 (a, b, c) shows different cells such as these\nSOUNDSOUND\nHow do you know?"),
+      page(4, "13.1 Sound is Produced by a\nVibrating Body\nTouch the bell.\n13.2 Where do Sounds\nGo?\nText."),
+    ]);
+    assert.deepEqual(
+      outline.map((c) => [c.number, c.title, c.topics.map((t) => t.title)]),
+      [
+        [12, "Friction", ["Force of Friction", "Basic Practices of Crop Production", "Parts of the Cell"]],
+        [13, "Sound", ["Sound is Produced by a Vibrating Body", "Where do Sounds Go?"]],
+      ],
+    );
+    assert.equal(blocks.find((b) => b.text.startsWith("How do you know"))?.chapterNumber, 13);
+    assert.equal(blocks.find((b) => b.text.startsWith("Cell Membrane"))?.topicNumber, 3);
   });
 
   test("warns when a document has no chapter headings", () => {

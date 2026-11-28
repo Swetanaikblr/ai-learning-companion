@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { SearchForm } from "@/features/content/components/search-form";
 import { getIngestionCapabilities } from "@/features/content/ingestion/run";
+import { formatTimestamp, videoLinkAt } from "@/features/content/ingestion/transcript";
 import { getCatalog } from "@/features/content/queries";
 import { getChapterContent, searchContent } from "@/features/content/retrieval";
 import { CONTENT_GRADES } from "@/features/content/schema";
@@ -123,6 +124,14 @@ async function Results({ searchParams }: { searchParams: PageProps<"/admin/conte
                         <Link href={`/admin/content/${r.document_id}`} className="hover:underline">
                           {r.document_title}
                         </Link>
+                        {r.media_url ? (
+                          <>
+                            {" · "}
+                            <a href={videoLinkAt(r.media_url, r.start_seconds)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-600 hover:underline">
+                              ▶ Watch{r.start_seconds !== null ? ` from ${formatTimestamp(r.start_seconds)}` : ""}
+                            </a>
+                          </>
+                        ) : null}
                       </p>
                     </CardContent>
                   </Card>

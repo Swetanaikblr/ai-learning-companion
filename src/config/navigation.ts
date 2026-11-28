@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, Library, Search, Settings, Upload, UserPlus, type LucideIcon } from "lucide-react";
+import { BookOpen, LayoutDashboard, Library, PlayCircle, Search, Settings, Upload, UserPlus, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   title: string;
@@ -20,6 +20,7 @@ export const appNavigation: NavItem[] = [
 export const adminNavigation: NavItem[] = [
   { title: "Content library", href: "/admin/content", icon: Library, exact: true },
   { title: "Upload content", href: "/admin/content/upload", icon: Upload },
+  { title: "Videos", href: "/admin/content/videos", icon: PlayCircle },
   { title: "Retrieval test", href: "/admin/content/search", icon: Search },
 ];
 

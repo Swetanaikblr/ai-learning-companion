@@ -23,6 +23,8 @@ const childIdSchema = z.uuid();
 
 const prefsToRow = (p: z.output<typeof preferencesSchema>) => ({
   greeting_style: p.greetingStyle,
+  companion_name: p.companionName,
+  companion_voice_gender: p.companionVoiceGender,
   learning_style: p.learningStyle,
   tutor_tone: p.tutorTone,
   difficulty_preference: p.difficultyPreference,

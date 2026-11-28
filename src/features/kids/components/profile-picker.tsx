@@ -31,7 +31,7 @@ export function ProfilePicker({ kids }: { kids: Kid[] }) {
                 disabled={!kid.hasPin}
                 className="group flex w-36 flex-col items-center gap-3 rounded-3xl p-4 transition-transform hover:scale-105 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
               >
-                <span className="flex h-28 w-28 items-center justify-center rounded-[2rem] bg-white text-6xl shadow-lg ring-4 ring-white/70 dark:bg-slate-800 dark:ring-slate-700" aria-hidden>
+                <span className="flex h-28 w-28 items-center justify-center rounded-[2rem] bg-white text-6xl shadow-lg ring-4 ring-white/70" aria-hidden>
                   {kid.avatar}
                 </span>
                 <span className="text-xl font-bold">{kid.name}</span>
@@ -87,11 +87,11 @@ function PinPad({ kid, onBack }: { kid: Kid; onBack?: () => void }) {
   return (
     <div className="flex flex-col items-center gap-6">
       {onBack ? (
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 self-start rounded-full px-3 py-1 text-sm font-medium text-muted-foreground hover:bg-white/60 dark:hover:bg-slate-800">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1 self-start rounded-full px-3 py-1 text-sm font-medium text-muted-foreground hover:bg-white/60">
           <ArrowLeft className="h-4 w-4" /> Not {kid.name}?
         </button>
       ) : null}
-      <span className="flex h-24 w-24 items-center justify-center rounded-[2rem] bg-white text-5xl shadow-lg dark:bg-slate-800" aria-hidden>
+      <span className="flex h-24 w-24 items-center justify-center rounded-[2rem] bg-white text-5xl shadow-lg" aria-hidden>
         {kid.avatar}
       </span>
       <h1 className="text-2xl font-bold">Hi {kid.name}! Enter your PIN</h1>
@@ -102,7 +102,7 @@ function PinPad({ kid, onBack }: { kid: Kid; onBack?: () => void }) {
         ))}
       </div>
 
-      <p className="min-h-6 text-center text-sm font-medium text-red-600 dark:text-red-400" role="alert">{error}</p>
+      <p className="min-h-6 text-center text-sm font-medium text-red-600" role="alert">{error}</p>
 
       <div className="grid grid-cols-3 gap-3" aria-label="PIN keypad">
         {KEYS.map((k) => (
@@ -112,7 +112,7 @@ function PinPad({ kid, onBack }: { kid: Kid; onBack?: () => void }) {
           <Delete className="h-6 w-6" />
         </PadKey>
         <PadKey onClick={() => press("0")} disabled={pending || locked}>0</PadKey>
-        <PadKey onClick={() => submit(pin)} disabled={pending || locked || pin.length < 4} label="Go" className="bg-brand-600 text-white hover:bg-brand-700 dark:bg-brand-600">
+        <PadKey onClick={() => submit(pin)} disabled={pending || locked || pin.length < 4} label="Go" className="bg-brand-600 text-white hover:bg-brand-700">
           {pending ? "…" : "Go"}
         </PadKey>
       </div>
@@ -128,7 +128,7 @@ function PadKey({ children, onClick, disabled, label, className }: { children: R
       disabled={disabled}
       aria-label={label}
       className={cn(
-        "flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-2xl font-bold shadow-md transition-transform active:scale-95 disabled:opacity-40 sm:h-20 sm:w-20 dark:bg-slate-800",
+        "flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-2xl font-bold shadow-md transition-transform active:scale-95 disabled:opacity-40 sm:h-20 sm:w-20",
         className,
       )}
     >

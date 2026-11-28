@@ -17,7 +17,7 @@ async function KidsEntry() {
       <div className="mx-auto flex max-w-md flex-col items-center gap-5 text-center">
         <span className="text-6xl" aria-hidden>🔒</span>
         <h1 className="text-3xl font-bold">Kids mode isn&apos;t set up here yet</h1>
-        <p className="text-slate-600 dark:text-slate-300">
+        <p className="text-slate-600">
           Ask a parent to log in on this device and tap <strong>Open Kids mode</strong> on their dashboard.
         </p>
         <Link href="/login" className={buttonVariants({ size: "lg" })}>
@@ -30,7 +30,7 @@ async function KidsEntry() {
   const { familyName, kids } = await listKidsForDevice(device.family_id);
   return (
     <div className="flex w-full flex-col items-center gap-10">
-      <p className="rounded-full bg-white/70 px-4 py-1 text-sm font-medium shadow-sm dark:bg-slate-800/70">{familyName}</p>
+      <p className="rounded-full bg-white/70 px-4 py-1 text-sm font-medium shadow-sm">{familyName}</p>
       {kids.length ? (
         <ProfilePicker kids={kids} />
       ) : (
@@ -49,7 +49,7 @@ export default function KidsPage() {
         </Suspense>
       </div>
       <form action={exitKidsMode}>
-        <button type="submit" className="mt-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-white/60 dark:hover:bg-slate-800">
+        <button type="submit" className="mt-10 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-white/60">
           <Lock className="h-3.5 w-3.5" /> Parent: exit Kids mode
         </button>
       </form>

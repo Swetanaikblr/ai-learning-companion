@@ -194,6 +194,10 @@ export async function finalizeContentUpload(raw: unknown): Promise<UploadActionR
     return fail(`Could not register the upload: ${error?.message ?? "unknown error"}`);
   }
 
+  if (upload.kind === "new" && upload.document.documentType === "video" && upload.document.mediaUrl) {
+    await academic.from("content_documents").update({ media_url: upload.document.mediaUrl }).eq("id", version.document_id);
+  }
+
   await academic.from("ingestion_logs").insert({
     version_id: versionId,
     level: "info",

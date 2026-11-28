@@ -11,6 +11,8 @@ export const SUPPORTED_MIME_TYPES = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": { label: "Word (.docx)", extensions: [".docx"] },
   "text/plain": { label: "Text", extensions: [".txt"] },
   "text/markdown": { label: "Markdown", extensions: [".md"] },
+  "text/vtt": { label: "Subtitles (.vtt)", extensions: [".vtt"] },
+  "application/x-subrip": { label: "Subtitles (.srt)", extensions: [".srt"] },
   "image/png": { label: "PNG scan", extensions: [".png"] },
   "image/jpeg": { label: "JPEG scan", extensions: [".jpg", ".jpeg"] },
   "image/webp": { label: "WebP scan", extensions: [".webp"] },
@@ -33,6 +35,9 @@ export interface ExtractedPage {
   number: number | null;
   text: string;
   source: "text" | "ocr";
+  /** Video transcripts: where this segment starts and ends in the video, in seconds. */
+  startSeconds?: number;
+  endSeconds?: number;
 }
 
 export interface ExtractionResult {

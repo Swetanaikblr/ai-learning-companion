@@ -11,7 +11,8 @@ import {
 } from "@/lib/auth/kids-cookies";
 import { signToken } from "@/lib/auth/signed-token";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { childSessionSecret, getKidsDevice } from "./session";
+import { isValidCompanionName } from "@/features/companion/script";
+import { childSessionSecret, getKidSession, getKidsDevice } from "./session";
 
 const pinInput = z.object({ childId: z.uuid(), pin: z.string().regex(/^\d{4,6}$/) });
 
@@ -68,4 +69,23 @@ export async function exitKidsMode() {
   store.delete(CHILD_SESSION_COOKIE);
   store.delete(KIDS_DEVICE_COOKIE);
   redirect("/login");
+}
+
+/** The child renames their companion (letters only, up to 20 characters). */
+export async function renameCompanion(name: string): Promise<{ ok: boolean; error?: string }> {
+  const session = await getKidSession();
+  if (!session) return { ok: false, error: "Please pick your profile again." };
+  const clean = String(name ?? "").replace(/\s+/g, " ").trim();
+  if (!isValidCompanionName(clean)) return { ok: false, error: "Use letters only, up to 20." };
+  const { error } = await createAdminClient().from("child_preferences").update({ companion_name: clean }).eq("child_id", session.child.id);
+  return error ? { ok: false, error: "Couldn't save that name. Try again!" } : { ok: true };
+}
+
+/** Remembers the browser voice the child picked for their companion. */
+export async function setCompanionVoice(voice: string | null): Promise<{ ok: boolean }> {
+  const session = await getKidSession();
+  if (!session) return { ok: false };
+  const value = typeof voice === "string" && voice.trim() ? voice.trim().slice(0, 120) : null;
+  const { error } = await createAdminClient().from("child_preferences").update({ companion_voice: value }).eq("child_id", session.child.id);
+  return { ok: !error };
 }

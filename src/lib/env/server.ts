@@ -12,6 +12,15 @@ const serverSchema = z.object({
   SUPABASE_SECRET_KEY: z.string().min(1).optional(),
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   ANTHROPIC_MODEL: z.string().min(1).default("claude-opus-5-5"),
+  // Which AI answers the tutor and the voice companion. Empty = the first one configured,
+  // in the order anthropic, gemini, groq, ollama.
+  AI_PROVIDER: z.enum(["anthropic", "gemini", "groq", "ollama"]).optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).default("gemini-flash-lite-latest"),
+  GROQ_API_KEY: z.string().min(1).optional(),
+  GROQ_MODEL: z.string().min(1).default("llama-3.3-70b-versatile"),
+  OLLAMA_BASE_URL: z.url().optional(),
+  OLLAMA_MODEL: z.string().min(1).default("llama3.1:8b"),
   VOYAGE_API_KEY: z.string().min(1).optional(),
   VOYAGE_EMBEDDING_MODEL: z.string().min(1).default("voyage-4"),
   VOYAGE_EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(1024),
@@ -29,6 +38,13 @@ export function getServerEnv(): ServerEnv {
     SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY || undefined,
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY || undefined,
     ANTHROPIC_MODEL: process.env.ANTHROPIC_MODEL || undefined,
+    AI_PROVIDER: process.env.AI_PROVIDER || undefined,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
+    GEMINI_MODEL: process.env.GEMINI_MODEL || undefined,
+    GROQ_API_KEY: process.env.GROQ_API_KEY || undefined,
+    GROQ_MODEL: process.env.GROQ_MODEL || undefined,
+    OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || undefined,
+    OLLAMA_MODEL: process.env.OLLAMA_MODEL || undefined,
     VOYAGE_API_KEY: process.env.VOYAGE_API_KEY || undefined,
     VOYAGE_EMBEDDING_MODEL: process.env.VOYAGE_EMBEDDING_MODEL || undefined,
     VOYAGE_EMBEDDING_DIMENSIONS: process.env.VOYAGE_EMBEDDING_DIMENSIONS || undefined,
@@ -55,6 +71,8 @@ export function getIntegrationStatus() {
   const env = getServerEnv();
   return {
     anthropic: Boolean(env.ANTHROPIC_API_KEY),
+    // The AI answering the tutor and companion (see src/lib/ai/chat.ts).
+    aiProvider: env.AI_PROVIDER ?? (env.ANTHROPIC_API_KEY ? "anthropic" : env.GEMINI_API_KEY ? "gemini" : env.GROQ_API_KEY ? "groq" : env.OLLAMA_BASE_URL ? "ollama" : null),
     voyage: Boolean(env.VOYAGE_API_KEY),
     supabaseAdmin: Boolean(env.SUPABASE_SECRET_KEY),
   };

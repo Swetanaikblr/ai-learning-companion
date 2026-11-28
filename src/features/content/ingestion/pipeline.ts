@@ -215,6 +215,9 @@ export async function processContentVersion(versionId: string, deps: PipelineDep
 
     // 7. Store chunks, then publish the version.
     await enter("store");
+    // Video transcripts: "pages" are ~1-minute segments; keep their start time instead of a page number.
+    const segments = new Map(pages.filter((p) => p.startSeconds !== undefined && p.number !== null).map((p) => [p.number!, p]));
+    const timed = segments.size > 0;
     const rows: ChunkRow[] = chunks.map((chunk, i) => {
       const chapterId = chunk.chapterNumber !== null ? (ids.chapters[String(chunk.chapterNumber)] ?? null) : null;
       const topicId =
@@ -232,12 +235,19 @@ export async function processContentVersion(versionId: string, deps: PipelineDep
         chunk_index: chunk.index,
         content: chunk.content,
         heading: chunk.heading,
-        page_start: chunk.pageStart,
-        page_end: chunk.pageEnd,
+        page_start: timed ? null : chunk.pageStart,
+        page_end: timed ? null : chunk.pageEnd,
         token_count: chunk.tokenCount,
         content_sha256: chunk.contentSha256,
         embedding: `[${embeddings[i].join(",")}]`,
-        metadata: { source: chunk.source, chapter_number: chunk.chapterNumber, topic_number: chunk.topicNumber },
+        metadata: {
+          source: chunk.source,
+          chapter_number: chunk.chapterNumber,
+          topic_number: chunk.topicNumber,
+          ...(timed && chunk.pageStart !== null
+            ? { start_seconds: segments.get(chunk.pageStart)?.startSeconds, end_seconds: segments.get(chunk.pageEnd ?? chunk.pageStart)?.endSeconds }
+            : {}),
+        },
       };
     });
     for (let i = 0; i < rows.length; i += INSERT_BATCH) await repo.insertChunks(rows.slice(i, i + INSERT_BATCH));

@@ -196,6 +196,9 @@ export type Database = {
         Row: {
           break_interval_minutes: number
           child_id: string
+          companion_name: string
+          companion_voice: string | null
+          companion_voice_gender: string
           daily_screen_time_limit_minutes: number | null
           daily_study_goal_minutes: number
           difficulty_preference: string
@@ -216,6 +219,9 @@ export type Database = {
         Insert: {
           break_interval_minutes?: number
           child_id: string
+          companion_name?: string
+          companion_voice?: string | null
+          companion_voice_gender?: string
           daily_screen_time_limit_minutes?: number | null
           daily_study_goal_minutes?: number
           difficulty_preference?: string
@@ -236,6 +242,9 @@ export type Database = {
         Update: {
           break_interval_minutes?: number
           child_id?: string
+          companion_name?: string
+          companion_voice?: string | null
+          companion_voice_gender?: string
           daily_screen_time_limit_minutes?: number | null
           daily_study_goal_minutes?: number
           difficulty_preference?: string
@@ -1681,7 +1690,7 @@ export type Database = {
     Enums: {
       account_type: "parent" | "child"
       activity_type: "school" | "self_study" | "tuition" | "homework" | "revision" | "test" | "reading" | "sport" | "play" | "hobby" | "meal" | "rest" | "sleep" | "screen_time" | "other"
-      document_type: "textbook" | "notes" | "worksheet" | "homework" | "question_paper" | "syllabus" | "reference" | "other"
+      document_type: "textbook" | "notes" | "worksheet" | "homework" | "question_paper" | "syllabus" | "reference" | "other" | "video"
       family_role: "parent" | "child"
       health_reminder_type: "water" | "break" | "eye_rest" | "posture" | "stretch" | "sleep" | "meal" | "medicine" | "outdoor" | "custom"
       media_kind: "drawing" | "video" | "image" | "audio"
@@ -1872,6 +1881,7 @@ export type Database = {
           id: string
           language: string
           license: string | null
+          media_url: string | null
           mime_type: string | null
           source: string | null
           status: Database["public"]["Enums"]["processing_status"]
@@ -1894,6 +1904,7 @@ export type Database = {
           id?: string
           language?: string
           license?: string | null
+          media_url?: string | null
           mime_type?: string | null
           source?: string | null
           status?: Database["public"]["Enums"]["processing_status"]
@@ -1916,6 +1927,7 @@ export type Database = {
           id?: string
           language?: string
           license?: string | null
+          media_url?: string | null
           mime_type?: string | null
           source?: string | null
           status?: Database["public"]["Enums"]["processing_status"]
@@ -2211,6 +2223,91 @@ export type Database = {
           },
         ]
       }
+      video_links: {
+        Row: {
+          archived_at: string | null
+          board_code: string
+          chapter_id: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          grade_id: number
+          id: string
+          language: string
+          license: string | null
+          position: number
+          source: string | null
+          start_seconds: number | null
+          subject_id: string
+          title: string
+          topic_id: string | null
+          updated_at: string
+          url: string
+        }
+        Insert: {
+          archived_at?: string | null
+          board_code?: string
+          chapter_id: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          grade_id: number
+          id?: string
+          language?: string
+          license?: string | null
+          position?: number
+          source?: string | null
+          start_seconds?: number | null
+          subject_id: string
+          title: string
+          topic_id?: string | null
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          archived_at?: string | null
+          board_code?: string
+          chapter_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          grade_id?: number
+          id?: string
+          language?: string
+          license?: string | null
+          position?: number
+          source?: string | null
+          start_seconds?: number | null
+          subject_id?: string
+          title?: string
+          topic_id?: string | null
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_links_chapter_fkey"
+            columns: ["chapter_id","subject_id"]
+            isOneToOne: false
+            referencedRelation: "chapters"
+            referencedColumns: ["id","subject_id"]
+          },
+          {
+            foreignKeyName: "video_links_subject_fkey"
+            columns: ["subject_id","grade_id","board_code"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id","grade_id","board_code"]
+          },
+          {
+            foreignKeyName: "video_links_topic_fkey"
+            columns: ["topic_id","chapter_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id","chapter_id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -2302,6 +2399,9 @@ export type Database = {
           page_start: number
           page_end: number
           content: string
+          document_type: string
+          media_url: string
+          start_seconds: number
           similarity: number
           keyword_rank: number
           score: number

@@ -11,6 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { openKidsMode } from "@/features/children/actions";
 import { listChildren } from "@/features/children/queries";
+import { countRecentConcerns } from "@/features/tutor/parent";
 import { requireParent } from "@/lib/auth/parent";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -18,6 +19,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 async function FamilyOverview() {
   const ctx = await requireParent();
   const children = await listChildren(ctx.supabase, ctx.family.id);
+  const concerns = await countRecentConcerns(ctx.supabase, children.map((c) => c.id));
   const firstName = ctx.fullName?.split(" ")[0];
 
   return (
@@ -57,8 +59,13 @@ async function FamilyOverview() {
                     <p className="text-sm text-muted-foreground">
                       Class {child.grade_id} · {child.board} · {child.subjectCount} subject{child.subjectCount === 1 ? "" : "s"}
                     </p>
-                    <div className="mt-2">
+                    <div className="mt-2 flex flex-wrap gap-1.5">
                       {child.hasPin ? <Badge tone="success">Ready for Kids mode</Badge> : <Badge tone="warning">Set a PIN</Badge>}
+                      {concerns[child.id] ? (
+                        <Badge tone="danger">
+                          ⚠ {concerns[child.id]} chat{concerns[child.id] === 1 ? "" : "s"} to look at
+                        </Badge>
+                      ) : null}
                     </div>
                   </div>
                 </CardContent>

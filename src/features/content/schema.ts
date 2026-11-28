@@ -10,6 +10,7 @@ export const DOCUMENT_TYPES = [
   { value: "question_paper", label: "Question paper" },
   { value: "syllabus", label: "Syllabus" },
   { value: "reference", label: "Reference" },
+  { value: "video", label: "Video transcript (optional extra)" },
   { value: "other", label: "Other" },
 ] as const;
 
@@ -45,12 +46,21 @@ export const newDocumentSchema = z
     title: z.string().trim().min(3, "Give the document a title").max(200),
     description: z.string().trim().max(1000).optional(),
     documentType: z.enum(DOCUMENT_TYPES.map((d) => d.value) as [string, ...string[]]),
+    mediaUrl: z
+      .url({ protocol: /^https$/, error: "Enter the video's https:// link" })
+      .max(500)
+      .optional(),
     language: z.enum(["en", "hi"]),
     source: z.string().trim().min(2, "Say where the content comes from").max(300),
     license: z.string().trim().min(2, "State the licence or permission").max(300),
     authorized: z.literal(true, { error: "Confirm you are authorised to upload this content" }),
   })
   .superRefine((d, ctx) => {
+    if (d.documentType === "video") {
+      if (!d.mediaUrl) ctx.addIssue({ code: "custom", path: ["mediaUrl"], message: "Enter the video's link" });
+      // A transcript has no chapter headings to detect, so it must be placed in a chapter.
+      if (d.chapterMode === "detect") ctx.addIssue({ code: "custom", path: ["chapterMode"], message: "Choose the chapter this video explains" });
+    }
     if (d.chapterMode === "existing" && !d.chapterId) ctx.addIssue({ code: "custom", path: ["chapterId"], message: "Choose a chapter" });
     if (d.chapterMode === "new") {
       if (!d.newChapterNumber) ctx.addIssue({ code: "custom", path: ["newChapterNumber"], message: "Enter the chapter number" });

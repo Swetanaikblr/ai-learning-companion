@@ -75,9 +75,19 @@ export const interestsSchema = z.object({
     .refine((list) => new Set(list.map((i) => i.interest.toLowerCase())).size === list.length, "Each interest only once"),
 });
 
+/** The Kids-mode companion's name: letters, spaces and simple punctuation (same rule as the database). */
+export const companionNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Give your companion a name")
+  .max(20, "Keep it under 20 characters")
+  .refine((v) => !/[<>{}[\]\\/@#$%^*=+|~`"0-9]/.test(v), "Use letters only");
+
 export const preferencesSchema = z
   .object({
     greetingStyle: z.enum(values(GREETING_STYLES)),
+    companionName: companionNameSchema.default("Echo"),
+    companionVoiceGender: z.enum(["female", "male"]).default("female"),
     learningStyle: z.enum(values(LEARNING_STYLES)),
     tutorTone: z.enum(values(TUTOR_TONES)),
     difficultyPreference: z.enum(values(DIFFICULTIES)),
@@ -124,6 +134,8 @@ export type CreateChildInput = z.output<typeof createChildSchema>;
 
 export const DEFAULT_PREFERENCES: Preferences = {
   greetingStyle: "cheerful",
+  companionName: "Echo",
+  companionVoiceGender: "female",
   learningStyle: "mixed",
   tutorTone: "encouraging",
   difficultyPreference: "balanced",
