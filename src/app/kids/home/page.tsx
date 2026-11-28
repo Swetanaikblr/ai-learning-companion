@@ -8,12 +8,12 @@ import { requireKidSession } from "@/features/kids/session";
 import { isTutorConfigured } from "@/features/tutor/service";
 
 const MOODS = [
-  { key: "study", title: "Study", hint: "Textbooks & notes", emoji: "📚", href: "/kids/tutor", tone: "from-sky-50 to-indigo-50 border-indigo-100" },
+  { key: "study", title: "Study", hint: "Read & learn a chapter", emoji: "📚", href: "/kids/study", tone: "from-sky-50 to-indigo-50 border-indigo-100" },
   { key: "draw", title: "Draw", hint: "Freehand sketchpad", emoji: "🎨", href: null, tone: "from-violet-50 to-fuchsia-50 border-violet-100" },
   { key: "watch", title: "Watch", hint: "Approved videos", emoji: "▶️", href: "/kids/watch", tone: "from-rose-50 to-pink-50 border-rose-100" },
   { key: "move", title: "Move", hint: "5-min stretch break", emoji: "🤸", href: "/kids/move", tone: "from-emerald-50 to-teal-50 border-emerald-100" },
-  { key: "guide", title: "Ask Guide", hint: "Step-by-step help", emoji: "💬", href: "/kids/tutor?guide=1", tone: "from-amber-50 to-orange-50 border-amber-100" },
-  { key: "explore", title: "Explore", hint: "Calculator & reads", emoji: "🔍", href: null, tone: "from-cyan-50 to-sky-50 border-cyan-100" },
+  { key: "guide", title: "Ask Guide", hint: "Step-by-step help", emoji: "🧭", href: "/kids/tutor?mode=study&guide=1", tone: "from-amber-50 to-orange-50 border-amber-100" },
+  { key: "chat", title: "Ask anything", hint: "Chat with your AI friend", emoji: "💬", href: "/kids/tutor", tone: "from-cyan-50 to-sky-50 border-cyan-100" },
 ] as const;
 
 async function KidHome() {
@@ -79,9 +79,7 @@ async function KidHome() {
                   <span className="text-xl" aria-hidden>{activityMeta(e.activity_type).emoji}</span>
                   <span className="flex-1 font-semibold">{e.title}</span>
                   {e.now ? <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">Now</span> : null}
-                  <span className="text-sm tabular-nums text-slate-500">
-                    {e.start_time.slice(0, 5)}–{e.end_time.slice(0, 5)}
-                  </span>
+                  <span className="text-sm tabular-nums text-slate-500">{e.range}</span>
                 </li>
               ))}
             </ol>

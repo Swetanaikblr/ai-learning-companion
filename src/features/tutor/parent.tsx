@@ -10,9 +10,11 @@ interface ReportItem {
   askedAt: string;
   topic: ChatTopic;
   concern: { level: ConcernLevel; reason: string } | null;
-  with: "companion" | "tutor";
+  with: "companion" | "tutor" | "study";
   answer: string | null;
   declined: boolean;
+  /** Study sessions: the page explained and how well (0–100). */
+  study: { chapter: number; page: number; score: number | null } | null;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -38,14 +40,14 @@ export async function getChildChatReport(supabase: Supabase, childId: string) {
   const items: ReportItem[] = rows
     .filter((r) => r.role === "user")
     .map((q) => {
-      const meta = (q.content_blocks ?? {}) as { topic?: ChatTopic; concern?: ReportItem["concern"]; mode?: "companion" | "tutor" };
+      const meta = (q.content_blocks ?? {}) as { topic?: ChatTopic; concern?: ReportItem["concern"]; mode?: "companion" | "tutor" | "study"; study?: { chapter: number; page: number } };
       // Messages saved before topics existed are sorted now.
       const sorted = meta.topic ? { topic: meta.topic, concern: meta.concern ?? null } : classifyMessage(q.content);
       // The answer: the first assistant message after this question in the same chat.
       const answer = rows
         .filter((r) => r.role === "assistant" && r.conversation_id === q.conversation_id && r.created_at > q.created_at)
         .at(-1);
-      const answerMeta = (answer?.content_blocks ?? {}) as { flagged?: boolean };
+      const answerMeta = (answer?.content_blocks ?? {}) as { flagged?: boolean; assessment?: { score?: number } };
       return {
         id: q.id,
         question: q.content,
@@ -55,6 +57,7 @@ export async function getChildChatReport(supabase: Supabase, childId: string) {
         with: meta.mode ?? "tutor",
         answer: answer?.content ?? null,
         declined: Boolean(answerMeta.flagged),
+        study: meta.study ? { chapter: meta.study.chapter, page: meta.study.page, score: answerMeta.assessment?.score ?? null } : null,
       };
     });
 
@@ -109,13 +112,20 @@ function Item({ item, companionName, highlight = false }: { item: ReportItem; co
             <span className="rounded-full bg-muted px-2 py-0.5">
               {t.emoji} {t.label}
             </span>
-            <span className="rounded-full border border-border px-2 py-0.5">{item.with === "companion" ? companionName : "Study buddy"}</span>
+            {item.study ? (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                📖 Explained Ch {item.study.chapter}, p. {item.study.page}
+                {item.study.score !== null ? ` · understood ${item.study.score}%` : ""}
+              </span>
+            ) : (
+              <span className="rounded-full border border-border px-2 py-0.5">{item.with === "companion" ? companionName : "Study buddy"}</span>
+            )}
             <time dateTime={item.askedAt}>{when(item.askedAt)}</time>
           </span>
         </summary>
         {item.answer ? (
           <p className="mt-2 whitespace-pre-wrap rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-            <span className="mb-1 block text-xs font-semibold">{item.with === "companion" ? companionName : "Study buddy"} answered:</span>
+            <span className="mb-1 block text-xs font-semibold">{item.with === "companion" ? `${companionName} answered:` : item.with === "study" ? `${companionName}'s feedback:` : "Study buddy answered:"}</span>
             {item.answer}
           </p>
         ) : (

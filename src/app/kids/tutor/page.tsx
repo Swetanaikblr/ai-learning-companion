@@ -3,11 +3,12 @@ import { Suspense } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { requireKidSession } from "@/features/kids/session";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { TutorChat, type ChatMessage } from "@/features/tutor/components/tutor-chat";
 import { getTutorChild, getTutorConversation, isTutorConfigured, listTutorConversations } from "@/features/tutor/service";
 import { cn } from "@/lib/utils/cn";
 
-export const metadata = { title: "My tutor" };
+export const metadata = { title: "Chat" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -15,12 +16,17 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
   const [{ child }, query] = await Promise.all([requireKidSession(), searchParams]);
   const requested = typeof query.c === "string" && UUID.test(query.c) ? query.c : null;
 
-  const [profile, conversations, conversation] = await Promise.all([
+  const [profile, conversations, conversation, { data: prefs }] = await Promise.all([
     getTutorChild(child),
     listTutorConversations(child.id),
     requested ? getTutorConversation(child.id, requested) : null,
+    createAdminClient().from("child_preferences").select("companion_name").eq("child_id", child.id).maybeSingle(),
   ]);
   const messages: ChatMessage[] = conversation?.messages ?? [];
+  const companionName = prefs?.companion_name ?? "Echo";
+  // An open chat keeps its kind; a new one is a friend chat unless "Study help" was chosen.
+  const friend = conversation ? conversation.mode === "free_chat" : query.mode !== "study";
+  const guide = query.guide === "1";
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col gap-4 sm:h-[calc(100dvh-4rem)]">
@@ -30,13 +36,28 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div>
-            <h1 className="text-xl font-bold sm:text-2xl">My study buddy</h1>
-            <p className="text-sm text-slate-600">Class {profile.grade} · answers from your own books</p>
+            <h1 className="text-xl font-bold sm:text-2xl">{friend ? `Chat with ${companionName}` : "Study help"}</h1>
+            <p className="text-sm text-slate-600">{friend ? "Ask me anything, I'm all ears!" : `Class ${profile.grade} · answers from your own books`}</p>
           </div>
         </div>
-        <Link href="/kids/tutor" className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-4 py-2 text-sm font-semibold shadow-sm hover:bg-white">
-          <Plus className="h-4 w-4" /> New chat
-        </Link>
+        <div className="flex items-center gap-2">
+          <div className="hidden rounded-full bg-white/80 p-1 shadow-sm sm:flex" role="tablist" aria-label="Chat type">
+            <Link href="/kids/tutor" role="tab" aria-selected={friend} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold", friend ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-white")}>
+              💬 Chat
+            </Link>
+            <Link href="/kids/tutor?mode=study" role="tab" aria-selected={!friend} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold", !friend ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-white")}>
+              📚 Study help
+            </Link>
+          </div>
+          {!friend ? (
+            <Link href="/kids/study" className="inline-flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700">
+              📖 Study a chapter
+            </Link>
+          ) : null}
+          <Link href={friend ? "/kids/tutor" : "/kids/tutor?mode=study"} className="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-4 py-2 text-sm font-semibold shadow-sm hover:bg-white">
+            <Plus className="h-4 w-4" /> New chat
+          </Link>
+        </div>
       </header>
 
       <div className="flex min-h-0 flex-1 gap-4">
@@ -52,20 +73,23 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
                   c.id === conversation?.id ? "bg-white font-semibold shadow-sm" : "hover:bg-white/70",
                 )}
               >
-                {c.title || "Chat"}
+                <span aria-hidden>{c.mode === "free_chat" ? "💬 " : "📚 "}</span>
+                {(c.title || "Chat").replace(/^Chat with [^:]+: /, "")}
               </Link>
             ))}
           </nav>
         ) : null}
 
         <TutorChat
-          key={conversation?.id ?? "new"}
+          key={conversation?.id ?? (friend ? "new-chat" : "new-study")}
           childName={profile.name}
           conversationId={conversation?.id ?? null}
           initialMessages={messages}
           subjects={profile.subjectOptions}
           configured={isTutorConfigured()}
-          guide={query.guide === "1"}
+          guide={guide}
+          chatMode={friend ? "companion" : "tutor"}
+          companionName={companionName}
         />
       </div>
     </div>

@@ -3,6 +3,7 @@ import { buildGreeting, nowInTimezone } from "@/features/kids/greeting";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/types/database";
 import { companionGreeting, companionTagline, dayPart, formatClock, suggestedReplies, type CompanionContext } from "./script";
+import { blockRange, currentBlock, isDone, isOvernight, nextBlock, previousDay } from "./timetable";
 
 type ChildRow = Database["public"]["Tables"]["child_profiles"]["Row"];
 
@@ -18,7 +19,7 @@ export async function getCompanionState(child: ChildRow) {
   const now = nowInTimezone(timezone);
   const [hour, minute] = now.time.split(":").map(Number);
 
-  const [{ data: prefs }, { data: today }, { data: interests }] = await Promise.all([
+  const [{ data: prefs }, { data: today }, { data: interests }, { data: yesterday }] = await Promise.all([
     admin.from("child_preferences").select("*").eq("child_id", child.id).maybeSingle(),
     admin
       .from("timetable_entries")
@@ -28,12 +29,19 @@ export async function getCompanionState(child: ChildRow) {
       .eq("is_active", true)
       .order("start_time"),
     admin.from("child_interests").select("interest").eq("child_id", child.id).limit(8),
+    // Last night's overnight activities (e.g. Sleep 22:00–07:00) may still be running this morning.
+    admin
+      .from("timetable_entries")
+      .select("id, title, activity_type, start_time, end_time")
+      .eq("child_id", child.id)
+      .eq("day_of_week", previousDay(now.day))
+      .eq("is_active", true),
   ]);
 
   const hhmm = now.time;
   const plan = today ?? [];
-  const current = plan.find((e) => e.start_time.slice(0, 5) <= hhmm && e.end_time.slice(0, 5) > hhmm) ?? null;
-  const next = plan.find((e) => e.start_time.slice(0, 5) > hhmm) ?? null;
+  const current = currentBlock(plan, yesterday ?? [], hhmm);
+  const next = nextBlock(plan, hhmm);
   const name = child.display_name || child.first_name;
   const companionName = prefs?.companion_name ?? "Echo";
 
@@ -67,7 +75,7 @@ export async function getCompanionState(child: ChildRow) {
     greeting,
     styleGreeting: buildGreeting(prefs?.greeting_style ?? "cheerful", name, hour),
     suggestions: suggestedReplies(ctx),
-    plan: plan.map((e) => ({ ...e, done: e.end_time.slice(0, 5) <= hhmm, now: e.id === current?.id })),
+    plan: plan.map((e) => ({ ...e, done: isDone(e, hhmm), now: e.id === current?.id, range: blockRange(e), overnight: isOvernight(e) })),
     prefs: {
       dailyGoal: prefs?.daily_study_goal_minutes ?? 60,
       sessionLength: prefs?.session_length_minutes ?? 30,

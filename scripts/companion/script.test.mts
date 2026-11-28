@@ -60,6 +60,9 @@ describe("companion prompt", () => {
     assert.match(prompt, /can't do live or real-world things/);
     assert.match(prompt, /One small piece at a time/);
     assert.match(prompt, /Never pack several things into one reply/);
+    assert.match(prompt, /isn't one for our chats\. It's out of my scope!/);
+    assert.match(prompt, /Never treat a child's worry as out of scope/);
+    assert.doesNotMatch(prompt, /You are only for learning/);
     assert.match(prompt, /keep a secret from their parents/);
     assert.match(prompt, /Childline at 1098/);
     assert.match(prompt, /cricket/);

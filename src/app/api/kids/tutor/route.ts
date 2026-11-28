@@ -10,6 +10,7 @@ const body = z.object({
   conversationId: z.uuid().nullish(),
   subjectId: z.uuid().nullish(),
   mode: z.enum(["tutor", "companion"]).default("tutor"),
+  greet: z.boolean().default(true),
 });
 
 const fail = (message: string, status: number) => Response.json({ error: message }, { status });

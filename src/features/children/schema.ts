@@ -53,9 +53,10 @@ export const timetableBlockSchema = z
     endTime: time,
     subjectId: z.uuid().optional().or(z.literal("")).default(""),
   })
-  .refine((block) => toMinutes(block.endTime) > toMinutes(block.startTime), {
+  // An end time earlier than the start means the activity ends the next day (e.g. Sleep 22:00–07:00).
+  .refine((block) => toMinutes(block.endTime) !== toMinutes(block.startTime), {
     path: ["endTime"],
-    message: "End time must be after start time",
+    message: "Start and end can't be the same time",
   })
   .transform((block) => ({ ...block, days: [...new Set(block.days)].sort() }));
 

@@ -457,4 +457,14 @@ describe("child onboarding and PIN access", () => {
       assert.equal(await affected("update public.child_preferences set companion_name = 'Hacked' where child_id = $1", [AARAV]), 0, "another family cannot rename it");
     });
   });
+
+  test("timetable entries may cross midnight (sleep), but not start and end at the same time", async () => {
+    await asUser(db, PARENT_A, async () => {
+      await db.query("insert into public.timetable_entries (child_id, title, activity_type, day_of_week, start_time, end_time) values ($1, 'Sleep', 'sleep', 1, '22:00', '07:00')", [AARAV]);
+      await rejects(
+        db.query("insert into public.timetable_entries (child_id, title, activity_type, day_of_week, start_time, end_time) values ($1, 'Nothing', 'other', 1, '10:00', '10:00')", [AARAV]),
+        /timetable_time_order/,
+      );
+    });
+  });
 });

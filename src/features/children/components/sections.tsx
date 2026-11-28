@@ -169,7 +169,7 @@ export const TIMETABLE_PRESETS: { label: string; block: TimetableBlock }[] = [
   { label: "👩‍🏫 Tuition", block: { title: "Tuition", activityType: "tuition", days: [1, 3, 5], startTime: "16:00", endTime: "17:00", subjectId: "" } },
   { label: "🎈 Playtime", block: { title: "Playtime", activityType: "play", days: [1, 2, 3, 4, 5, 6, 7], startTime: "17:30", endTime: "18:30", subjectId: "" } },
   { label: "📚 Study time", block: { title: "Study time", activityType: "self_study", days: [1, 2, 3, 4, 5], startTime: "19:00", endTime: "19:45", subjectId: "" } },
-  { label: "🌙 Bedtime", block: { title: "Sleep", activityType: "sleep", days: [1, 2, 3, 4, 5, 6, 7], startTime: "21:30", endTime: "23:59", subjectId: "" } },
+  { label: "🌙 Bedtime", block: { title: "Sleep", activityType: "sleep", days: [1, 2, 3, 4, 5, 6, 7], startTime: "21:30", endTime: "06:30", subjectId: "" } },
 ];
 
 export function TimetableBlockForm({ subjects, gradeId, onAdd, submitLabel = "Add to timetable", pending }: { subjects: SubjectOption[]; gradeId?: number; onAdd: (b: TimetableBlock) => Promise<boolean> | boolean; submitLabel?: string; pending?: boolean }) {
@@ -214,7 +214,12 @@ export function TimetableBlockForm({ subjects, gradeId, onAdd, submitLabel = "Ad
         <Field label="Starts" htmlFor="tt-start" error={errors.startTime}>
           <Input id="tt-start" type="time" value={block.startTime} onChange={(e) => set("startTime", e.target.value)} />
         </Field>
-        <Field label="Ends" htmlFor="tt-end" error={errors.endTime}>
+        <Field
+          label="Ends"
+          htmlFor="tt-end"
+          error={errors.endTime}
+          hint={block.endTime && block.startTime && block.endTime < block.startTime ? "Ends the next day (overnight, like sleep)" : undefined}
+        >
           <Input id="tt-end" type="time" value={block.endTime} onChange={(e) => set("endTime", e.target.value)} aria-invalid={!!errors.endTime} />
         </Field>
         {["tuition", "self_study", "homework"].includes(block.activityType) && gradeSubjects.length ? (
@@ -275,7 +280,10 @@ export function WeekView({ entries, onRemove }: { entries: WeekEntry[]; onRemove
                   <span aria-hidden>{activityMeta(item.activityType).emoji}</span>
                   <span className="flex-1">
                     <span className="block font-medium leading-tight">{item.title}</span>
-                    <span className="text-xs text-muted-foreground">{item.startTime.slice(0, 5)}–{item.endTime.slice(0, 5)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {item.startTime.slice(0, 5)}–{item.endTime.slice(0, 5)}
+                      {item.endTime.slice(0, 5) < item.startTime.slice(0, 5) ? " (next day)" : ""}
+                    </span>
                   </span>
                   {onRemove ? (
                     <button type="button" onClick={() => onRemove(item.key)} className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-red-600" aria-label={`Remove ${item.title} on ${d.label}`}>

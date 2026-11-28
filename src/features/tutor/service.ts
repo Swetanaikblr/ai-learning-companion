@@ -70,9 +70,9 @@ export async function getTutorChild(child: ChildRow): Promise<TutorChild & { sub
 export async function listTutorConversations(childId: string, limit = 20) {
   const { data } = await createAdminClient()
     .from("conversations")
-    .select("id, title, last_message_at, created_at")
+    .select("id, title, mode, last_message_at, created_at")
     .eq("child_id", childId)
-    .eq("mode", "tutor")
+    .in("mode", ["tutor", "free_chat"])
     .is("archived_at", null)
     .order("last_message_at", { ascending: false, nullsFirst: false })
     .limit(limit);
@@ -92,7 +92,7 @@ export async function getTutorConversation(childId: string, conversationId: stri
   const admin = createAdminClient();
   const { data: conversation } = await admin
     .from("conversations")
-    .select("id, title")
+    .select("id, title, mode")
     .eq("id", conversationId)
     .eq("child_id", childId)
     .maybeSingle();
@@ -218,6 +218,8 @@ export interface TutorTurnInput {
   subjectId?: string | null;
   /** "companion": the Kids-home voice companion (short spoken replies); "tutor": the study tutor. */
   mode?: "tutor" | "companion";
+  /** Companion chats opened from Kids home start with the spoken greeting; the chat screen doesn't. */
+  greet?: boolean;
   signal?: AbortSignal;
 }
 
@@ -226,7 +228,7 @@ export interface TutorTurnInput {
  * TutorInputError); after that the returned stream carries TutorEvents as
  * newline-delimited JSON.
  */
-export async function startTutorTurn({ child, question, conversationId, subjectId, mode: requestedMode = "tutor", signal }: TutorTurnInput) {
+export async function startTutorTurn({ child, question, conversationId, subjectId, mode: requestedMode = "tutor", greet = true, signal }: TutorTurnInput) {
   if (!isTutorConfigured()) throw new TutorInputError(TUTOR_MESSAGES.notSetUp, 503);
   if (!child.grade_id) throw new TutorInputError("Ask a parent to set your class in your profile first.", 400);
   if ((await questionsInLastHour(child.id)) >= QUESTIONS_PER_HOUR) throw new TutorInputError(TUTOR_MESSAGES.rateLimited, 429);
@@ -254,7 +256,7 @@ export async function startTutorTurn({ child, question, conversationId, subjectI
     : { data: [] as { role: string; content: string }[] };
   // Companion chats open with the companion's greeting (an assistant turn); keep it as context.
   const ordered = (earlier ?? []).reverse() as { role: "user" | "assistant"; content: string }[];
-  const opening = !conversation && companionState ? [{ role: "assistant" as const, content: companionState.greeting.spoken }] : [];
+  const opening = !conversation && companionState && greet ? [{ role: "assistant" as const, content: companionState.greeting.spoken }] : [];
   const history = toModelHistory(companion ? withOpeningTurn([...opening, ...ordered]) : ordered);
   const previousQuestion = [...history].reverse().find((m) => m.role === "user")?.content;
 
@@ -271,7 +273,7 @@ export async function startTutorTurn({ child, question, conversationId, subjectI
       .single();
     if (error || !data) throw new Error(`Could not start a conversation: ${error?.message}`);
     conversation = data;
-    if (companionState) {
+    if (companionState && greet) {
       // The greeting the child heard, computed here (never sent by the browser), so parents see the whole chat.
       await admin
         .from("conversation_messages")

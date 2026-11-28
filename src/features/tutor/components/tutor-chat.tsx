@@ -26,16 +26,29 @@ interface Props {
   configured: boolean;
   /** Opened from "Ask Guide": step-by-step help with homework. */
   guide?: boolean;
+  /** "companion": chat with the friend about anything; "tutor": study help from their books. */
+  chatMode?: "companion" | "tutor";
+  companionName?: string;
 }
 
-const STARTERS = [
+const STUDY_STARTERS = [
   "Explain the chapter I'm studying in simple words",
   "Quiz me with 3 questions on my last topic",
   "I didn't understand something in class. Can you help?",
   "Give me a fun fact from my Science book",
 ];
 
-export function TutorChat({ childName, conversationId, initialMessages, subjects, configured, guide = false }: Props) {
+const FRIEND_STARTERS = [
+  "Why is the sky blue?",
+  "Tell me a funny joke! 😄",
+  "How do volcanoes work?",
+  "Tell me a short story about a brave cat",
+];
+
+export function TutorChat({ childName, conversationId, initialMessages, subjects, configured, guide = false, chatMode = "tutor", companionName = "Echo" }: Props) {
+  const friend = chatMode === "companion";
+  const STARTERS = friend ? FRIEND_STARTERS : STUDY_STARTERS;
+  const avatar = friend ? "🤖" : "🦉";
   const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState("");
@@ -78,7 +91,7 @@ export function TutorChat({ childName, conversationId, initialMessages, subjects
       const res = await fetch("/api/kids/tutor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text, conversationId, subjectId }),
+        body: JSON.stringify({ question: text, conversationId, subjectId, mode: chatMode, greet: false }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -130,13 +143,17 @@ export function TutorChat({ childName, conversationId, initialMessages, subjects
       <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
         {empty ? (
           <div className="flex flex-col items-center gap-5 py-6 text-center">
-            <span className="text-6xl" aria-hidden>🦉</span>
+            <span className="text-6xl" aria-hidden>{avatar}</span>
             <div>
-              <h2 className="text-2xl font-bold">{guide ? `Stuck on something, ${childName}?` : `Hi ${childName}! What shall we learn?`}</h2>
+              <h2 className="text-2xl font-bold">
+                {friend ? `Hey ${childName}! What's on your mind?` : guide ? `Stuck on something, ${childName}?` : `Hi ${childName}! What shall we learn?`}
+              </h2>
               <p className="mt-1 text-slate-600">
-                {guide
-                  ? "Type the question you're working on. I'll give you hints, one step at a time, so you can solve it yourself."
-                  : <>Ask me anything from your books. I&apos;ll show you which page it&apos;s on.</>}
+                {friend
+                  ? `Ask ${companionName} anything: science, space, animals, sports, stories, jokes or your homework.`
+                  : guide
+                    ? "Type the question you're working on. I'll give you hints, one step at a time, so you can solve it yourself."
+                    : <>Ask me anything from your books. I&apos;ll show you which page it&apos;s on.</>}
               </p>
             </div>
             <div className="grid w-full max-w-xl gap-2 sm:grid-cols-2">
@@ -161,7 +178,7 @@ export function TutorChat({ childName, conversationId, initialMessages, subjects
                   <div className="max-w-[85%] whitespace-pre-wrap rounded-3xl rounded-br-md bg-brand-600 px-4 py-3 text-white">{m.content}</div>
                 ) : (
                   <div className="flex max-w-[92%] gap-2">
-                    <span className="mt-1 text-2xl" aria-hidden>🦉</span>
+                    <span className="mt-1 text-2xl" aria-hidden>{avatar}</span>
                     <div
                       className={cn(
                         "min-w-0 rounded-3xl rounded-tl-md px-4 py-3",
@@ -198,7 +215,7 @@ export function TutorChat({ childName, conversationId, initialMessages, subjects
         }}
       >
         {notice ? <p className="mb-2 rounded-2xl bg-amber-100 px-3 py-2 text-sm font-medium text-amber-900">{notice}</p> : null}
-        {subjects.length > 1 ? (
+        {subjects.length > 1 && !friend ? (
           <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Subject">
             {[{ id: null, name: "All subjects" }, ...subjects].map((s) => (
               <button
@@ -231,7 +248,7 @@ export function TutorChat({ childName, conversationId, initialMessages, subjects
             rows={2}
             maxLength={MAX_QUESTION_CHARS}
             disabled={!configured}
-            placeholder={configured ? "Type your question…" : "Tutor not set up yet"}
+            placeholder={configured ? (friend ? `Ask ${companionName} anything…` : "Type your question…") : "Not switched on yet"}
             className="min-h-12 flex-1 resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base outline-none focus:border-sky-400 focus:ring-4 focus:ring-sky-100 disabled:opacity-60"
           />
           <button
@@ -244,7 +261,7 @@ export function TutorChat({ childName, conversationId, initialMessages, subjects
           </button>
         </div>
         <p className="mt-1.5 px-1 text-[11px] text-slate-500">
-          I&apos;m an AI study buddy and can make mistakes. Check with your book or a grown-up. Your parents can see these chats.
+          {friend ? `I'm ${companionName}, an AI friend, and I can make mistakes.` : "I'm an AI study buddy and can make mistakes. Check with your book or a grown-up."} Your parents can see these chats.
         </p>
       </form>
     </div>

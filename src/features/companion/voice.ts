@@ -265,3 +265,64 @@ export function listen(options: ListenOptions) {
     }
   };
 }
+
+export interface ContinuousListenOptions {
+  lang?: string;
+  /** Called as the child speaks: everything confirmed so far, and the words still being recognised. */
+  onText: (finalText: string, interim: string) => void;
+  onError?: (error: string) => void;
+}
+
+/**
+ * Listens until stopped (e.g. while a child reads a whole page aloud). Browsers
+ * end recognition after pauses, so it quietly restarts while still active.
+ */
+export function listenContinuously(options: ContinuousListenOptions) {
+  const Ctor = recognitionCtor();
+  if (!Ctor) {
+    options.onError?.("unsupported");
+    return () => {};
+  }
+  let active = true;
+  let finalText = "";
+  let recognition: SpeechRecognitionLike | null = null;
+  const begin = () => {
+    if (!active) return;
+    recognition = new Ctor();
+    recognition.lang = options.lang ?? "en-IN";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (result.isFinal) finalText = `${finalText} ${result[0].transcript}`.trim();
+        else interim += result[0].transcript;
+      }
+      options.onText(finalText, interim);
+    };
+    recognition.onerror = (event) => {
+      if (event.error === "no-speech" || event.error === "aborted") return;
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") active = false;
+      options.onError?.(event.error);
+    };
+    recognition.onend = () => {
+      if (active) setTimeout(begin, 250);
+    };
+    try {
+      recognition.start();
+    } catch {
+      // already started
+    }
+  };
+  begin();
+  return () => {
+    active = false;
+    try {
+      recognition?.stop();
+    } catch {
+      // already stopped
+    }
+  };
+}
