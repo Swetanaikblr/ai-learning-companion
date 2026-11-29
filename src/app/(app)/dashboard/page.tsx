@@ -72,9 +72,14 @@ async function FamilyOverview() {
                 </CardContent>
               </Card>
             </Link>
-            <Link href={`/children/${child.id}/progress`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              📊 Learning dashboard
-            </Link>
+            <div className="grid grid-cols-2 gap-2">
+              <Link href={`/children/${child.id}/progress`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                📊 Learning dashboard
+              </Link>
+              <Link href={`/children/${child.id}/tests`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                📝 Tests
+              </Link>
+            </div>
             </div>
           ))}
         </div>

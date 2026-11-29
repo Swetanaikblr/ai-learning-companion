@@ -1401,35 +1401,47 @@ export type Database = {
       }
       subjective_questions: {
         Row: {
+          answer_lines: number
           child_id: string
           created_at: string
           guidance: string | null
           id: string
           max_marks: number
+          options: Json
           position: number
           prompt: string
+          question_type: string
+          section: string | null
           test_id: string
           word_limit: number | null
         }
         Insert: {
+          answer_lines?: number
           child_id: string
           created_at?: string
           guidance?: string | null
           id?: string
           max_marks: number
+          options?: Json
           position: number
           prompt: string
+          question_type?: string
+          section?: string | null
           test_id: string
           word_limit?: number | null
         }
         Update: {
+          answer_lines?: number
           child_id?: string
           created_at?: string
           guidance?: string | null
           id?: string
           max_marks?: number
+          options?: Json
           position?: number
           prompt?: string
+          question_type?: string
+          section?: string | null
           test_id?: string
           word_limit?: number | null
         }
@@ -1496,47 +1508,68 @@ export type Database = {
       subjective_tests: {
         Row: {
           chapter_id: string | null
+          chapter_ids: string[]
           child_id: string
           created_at: string
           created_by: string | null
           due_at: string | null
+          duration_minutes: number | null
+          generated_at: string | null
+          grade_id: number | null
           id: string
           instructions: string | null
+          print_ready_at: string | null
+          scheduled_at: string | null
           source: string
           status: string
           subject_id: string | null
           title: string
           topic_id: string | null
+          total_marks: number | null
           updated_at: string
         }
         Insert: {
           chapter_id?: string | null
+          chapter_ids?: string[]
           child_id: string
           created_at?: string
           created_by?: string | null
           due_at?: string | null
+          duration_minutes?: number | null
+          generated_at?: string | null
+          grade_id?: number | null
           id?: string
           instructions?: string | null
+          print_ready_at?: string | null
+          scheduled_at?: string | null
           source?: string
           status?: string
           subject_id?: string | null
           title: string
           topic_id?: string | null
+          total_marks?: number | null
           updated_at?: string
         }
         Update: {
           chapter_id?: string | null
+          chapter_ids?: string[]
           child_id?: string
           created_at?: string
           created_by?: string | null
           due_at?: string | null
+          duration_minutes?: number | null
+          generated_at?: string | null
+          grade_id?: number | null
           id?: string
           instructions?: string | null
+          print_ready_at?: string | null
+          scheduled_at?: string | null
           source?: string
           status?: string
           subject_id?: string | null
           title?: string
           topic_id?: string | null
+          total_marks?: number | null
           updated_at?: string
         }
         Relationships: [

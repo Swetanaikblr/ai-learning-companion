@@ -528,4 +528,35 @@ describe("child onboarding and PIN access", () => {
       assert.equal(await count("select * from public.quiz_answer_keys where question_id = any($1)", [[q1, q2, q3]]), 0, "a child never reads answer keys");
     });
   });
+
+  test("testing buddy: drafts are hidden from the child; once printed and scheduled the child sees questions, never model answers", async () => {
+    const t = "9b000000-0000-4000-8000-000000000001";
+    const q = "9b100000-0000-4000-8000-000000000001";
+    await asUser(db, PARENT_A, async () => {
+      await db.query(
+        `insert into public.subjective_tests (id, child_id, title, status, total_marks, duration_minutes, chapter_ids, generated_at)
+         values ($1, $2, 'Unit test', 'draft', 20, 45, '{}', now())`,
+        [t, AARAV],
+      );
+      await db.query(
+        `insert into public.subjective_questions (id, test_id, child_id, position, section, question_type, prompt, max_marks, answer_lines, options)
+         values ($1, $2, $3, 1, 'C', 'long', 'Describe drip irrigation.', 5, 13, '[]')`,
+        [q, t, AARAV],
+      );
+      await db.query("insert into public.subjective_answer_keys (question_id, child_id, model_answer) values ($1, $2, 'Water drop by drop at the roots.')", [q, AARAV]);
+    });
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.equal(await count("select * from public.subjective_tests where id = $1", [t]), 0, "draft hidden");
+    });
+    await asUser(db, PARENT_A, async () => {
+      await db.query("update public.subjective_tests set status = 'assigned', print_ready_at = now(), scheduled_at = now() + interval '1 hour' where id = $1", [t]);
+      await rejects(db.query("update public.subjective_questions set answer_lines = 99 where id = $1", [q]), /answer_lines_check/);
+    });
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.equal(await count("select * from public.subjective_tests where id = $1", [t]), 1, "scheduled test visible");
+      assert.equal(await count("select * from public.subjective_questions where test_id = $1", [t]), 1);
+      assert.equal(await count("select * from public.subjective_answer_keys where question_id = $1", [q]), 0, "model answers hidden");
+    });
+    await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.subjective_tests where id = $1", [t]), 0));
+  });
 });

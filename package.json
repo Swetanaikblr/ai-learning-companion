@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "npm run db:test && npm run test:content",
-    "test:content": "tsx --test --test-reporter=spec scripts/content/*.test.mts scripts/tutor/*.test.mts scripts/companion/*.test.mts scripts/study/*.test.mts scripts/progress/*.test.mts scripts/quiz/*.test.mts && tsx --conditions=react-server --test --test-reporter=spec scripts/ai/*.test.mts",
+    "test:content": "tsx --test --test-reporter=spec scripts/content/*.test.mts scripts/tutor/*.test.mts scripts/companion/*.test.mts scripts/study/*.test.mts scripts/progress/*.test.mts scripts/quiz/*.test.mts scripts/tests/*.test.mts && tsx --conditions=react-server --test --test-reporter=spec scripts/ai/*.test.mts",
     "check": "npm run lint && npm run typecheck && npm run test",
     "db:types": "supabase gen types typescript --linked --schema public --schema academic > src/types/database.ts",
     "db:push": "supabase db push --remote",
