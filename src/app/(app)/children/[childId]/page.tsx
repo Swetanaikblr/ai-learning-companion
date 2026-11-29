@@ -1,3 +1,4 @@
+import { RemoveChild } from "@/features/children/components/remove-child";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -87,6 +88,9 @@ async function ChildProfile({ params, searchParams }: PageProps<"/children/[chil
         <Link href={`/children/${child.id}/progress`} className={buttonVariants({ variant: "secondary" })}>
           Open dashboard
         </Link>
+      </section>
+      <section className="mt-8 border-t border-border pt-5">
+        <RemoveChild childId={child.id} firstName={child.first_name} />
       </section>
     </>
   );

@@ -284,3 +284,29 @@ export async function revokeDevice(formData: FormData) {
     .eq("family_id", ctx.family.id);
   revalidatePath("/settings");
 }
+
+/**
+ * Removes a child profile (soft delete): switched off and hidden everywhere,
+ * Kids mode signs them out, but all their data is kept and can be restored.
+ * The parent confirms by typing the child's first name.
+ */
+export async function removeChild(childId: string, confirmName: string): Promise<ActionResult> {
+  const ctx = await requireParent();
+  if (!(await requireOwnChild(ctx, childId))) return NOT_FOUND;
+  const { data: child } = await ctx.supabase.from("child_profiles").select("first_name").eq("id", childId).maybeSingle();
+  if (!child || confirmName.trim().toLowerCase() !== child.first_name.trim().toLowerCase()) return { error: `Type ${child?.first_name ?? "the child's first name"} to confirm.` };
+  const { error } = await ctx.supabase.from("child_profiles").update({ is_active: false, deleted_at: new Date().toISOString() }).eq("id", childId);
+  if (error) return FAILED;
+  revalidatePath("/dashboard");
+  redirect("/dashboard?removed=1");
+}
+
+/** Brings back a removed child profile with everything it had. */
+export async function restoreChild(childId: string): Promise<ActionResult> {
+  const ctx = await requireParent();
+  if (!(await requireOwnChild(ctx, childId))) return NOT_FOUND;
+  const { error } = await ctx.supabase.from("child_profiles").update({ is_active: true, deleted_at: null }).eq("id", childId);
+  if (error) return FAILED;
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Profile restored." };
+}

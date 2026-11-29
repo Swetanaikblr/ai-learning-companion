@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Plus, Sparkles, Users } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -10,15 +11,19 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { openKidsMode } from "@/features/children/actions";
+import { RestoreChild } from "@/features/children/components/remove-child";
 import { listChildren } from "@/features/children/queries";
 import { countRecentConcerns } from "@/features/tutor/parent";
 import { requireParent } from "@/lib/auth/parent";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-async function FamilyOverview() {
-  const ctx = await requireParent();
-  const children = await listChildren(ctx.supabase, ctx.family.id);
+async function FamilyOverview({ searchParams }: PageProps<"/dashboard">) {
+  const [ctx, query] = await Promise.all([requireParent(), searchParams]);
+  const [children, { data: removed }] = await Promise.all([
+    listChildren(ctx.supabase, ctx.family.id),
+    ctx.supabase.from("child_profiles").select("id, first_name, display_name, deleted_at").eq("family_id", ctx.family.id).not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+  ]);
   const concerns = await countRecentConcerns(ctx.supabase, children.map((c) => c.id));
   const firstName = ctx.fullName?.split(" ")[0];
 
@@ -33,6 +38,9 @@ async function FamilyOverview() {
           </Link>
         }
       />
+
+      {query.removed ? <Alert tone="success" className="mb-4">Profile removed. Nothing was deleted; you can restore it below any time.</Alert> : null}
+      {query.password === "updated" ? <Alert tone="success" className="mb-4">Your password has been changed.</Alert> : null}
 
       {children.length === 0 ? (
         <EmptyState
@@ -109,14 +117,25 @@ async function FamilyOverview() {
           </CardContent>
         </Card>
       ) : null}
+
+      {removed?.length ? (
+        <section className="mt-8">
+          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Removed profiles</h2>
+          <ul className="flex flex-col gap-2">
+            {removed.map((r) => (
+              <RestoreChild key={r.id} childId={r.id} name={r.display_name || r.first_name} removedOn={new Date(r.deleted_at!).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: ctx.family.timezone || "Asia/Kolkata" })} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 }
 
-export default function DashboardPage() {
+export default function DashboardPage(props: PageProps<"/dashboard">) {
   return (
     <Suspense fallback={<div className="flex justify-center py-20"><Spinner /></div>}>
-      <FamilyOverview />
+      <FamilyOverview {...props} />
     </Suspense>
   );
 }

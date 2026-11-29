@@ -728,4 +728,23 @@ describe("child onboarding and PIN access", () => {
       assert.equal(await count("select * from public.game_allowance where child_id = $1", [AARAV]), 0);
     });
   });
+
+  test("removing a child is a soft delete: parents switch it off and restore it, but can't erase it", async () => {
+    await asUser(db, PARENT_A, async () => {
+      await db.query("update public.child_profiles set is_active = false, deleted_at = now() where id = $1", [MEERA]);
+      await rejects(db.query("update public.child_profiles set is_active = true where id = $1", [MEERA]), /removed_inactive/);
+      await db.query("delete from public.child_profiles where id = $1", [MEERA]);
+      assert.equal(await count("select * from public.child_profiles where id = $1", [MEERA]), 1, "a parent can't hard-delete a profile");
+      await db.query("update public.child_profiles set is_active = true, deleted_at = null where id = $1", [MEERA]);
+      const [c] = await rows("select is_active, deleted_at from public.child_profiles where id = $1", [MEERA]);
+      assert.deepEqual({ active: c.is_active, removed: c.deleted_at }, { active: true, removed: null });
+    });
+    await asUser(db, PARENT_B, async () => {
+      await db.query("update public.child_profiles set is_active = false, deleted_at = now() where id = $1", [MEERA]);
+    });
+    await asUser(db, PARENT_A, async () => {
+      const [c] = await rows("select is_active from public.child_profiles where id = $1", [MEERA]);
+      assert.equal(c.is_active, true, "another family can't remove the child");
+    });
+  });
 });

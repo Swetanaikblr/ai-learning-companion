@@ -353,6 +353,7 @@ export type Database = {
       }
       child_profiles: {
         Row: {
+          deleted_at: string | null
           avatar_emoji: string
           avatar_url: string | null
           board: string
@@ -370,6 +371,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          deleted_at?: string | null
           avatar_emoji?: string
           avatar_url?: string | null
           board?: string
@@ -387,6 +389,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          deleted_at?: string | null
           avatar_emoji?: string
           avatar_url?: string | null
           board?: string

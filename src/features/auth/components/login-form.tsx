@@ -34,6 +34,11 @@ export function LoginForm() {
       <Field label="Password" htmlFor="password" error={err("password")}>
         <Input id="password" name="password" type="password" autoComplete="current-password" aria-invalid={!!err("password")} required />
       </Field>
+      <p className="-mt-2 text-right text-sm">
+        <Link href="/forgot-password" className="font-medium text-brand-600 hover:underline">
+          Forgot password?
+        </Link>
+      </p>
 
       <SubmitButton size="lg" pendingText="Logging in…">Log in</SubmitButton>
 
