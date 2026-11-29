@@ -39,6 +39,7 @@ case "$name" in
   VOYAGE_API_KEY) prefix='pa-' ;;
   GEMINI_API_KEY) prefix='AQ.|AIza' ;;
   GROQ_API_KEY) prefix='gsk_' ;;
+  YOUTUBE_API_KEY) prefix='AIza|AQ.' ;;
   *) prefix='' ;;
 esac
 if [[ -n "$prefix" && ! "$value" =~ ^(${prefix//./\\.}) ]]; then

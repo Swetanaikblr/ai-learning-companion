@@ -11,9 +11,11 @@ export const metadata = { title: "Watch" };
 
 async function Watch() {
   const { child } = await requireKidSession();
-  // Only videos an admin approved for this child's own class.
-  const { data } = child.grade_id
-    ? await createAdminClient()
+  const admin = createAdminClient();
+  // Class videos (minus any a parent unticked) and the parent's own picks and uploads that are ticked.
+  const [{ data }, { data: hidden }, { data: own }] = await Promise.all([
+    child.grade_id
+    ? admin
         .schema("academic")
         .from("video_links")
         .select("id, title, url, start_seconds, subjects!video_links_subject_fkey(name), chapters!video_links_chapter_fkey(chapter_number, title), topics!video_links_topic_fkey(topic_number, title)")
@@ -22,9 +24,22 @@ async function Watch() {
         .is("archived_at", null)
         .order("position")
         .limit(200)
-    : { data: [] };
+    : Promise.resolve({ data: [] as never[] }),
+    admin.from("child_hidden_video_links").select("video_link_id").eq("child_id", child.id),
+    admin.from("child_videos").select("id, kind, youtube_id, storage_path, title, channel").eq("child_id", child.id).eq("visible", true).order("created_at", { ascending: false }).limit(200),
+  ]);
+  const hiddenIds = new Set((hidden ?? []).map((h) => h.video_link_id));
+  const uploads = (own ?? []).filter((v) => v.kind === "upload" && v.storage_path);
+  const { data: signed } = uploads.length ? await admin.storage.from("family-files").createSignedUrls(uploads.map((u) => u.storage_path!), 4 * 3600) : { data: [] };
+  const fileOf = new Map(uploads.map((u, i) => [u.id, signed?.[i]?.signedUrl ?? null]));
+  const fromParents: ShelfVideo[] = (own ?? []).flatMap((v): ShelfVideo[] => {
+    if (v.kind === "youtube" && v.youtube_id) return [{ id: v.id, title: v.title, url: `https://www.youtube.com/watch?v=${v.youtube_id}`, startSeconds: null, group: "⭐ Picked for you by Mum & Dad", topic: v.channel, thumbnail: `https://i.ytimg.com/vi/${v.youtube_id}/mqdefault.jpg` }];
+    const file = fileOf.get(v.id);
+    return file ? [{ id: v.id, title: v.title, url: file, fileUrl: file, startSeconds: null, group: "🎥 From Mum & Dad", topic: "Family video" }] : [];
+  });
 
-  const videos: ShelfVideo[] = (data ?? [])
+  const classVideos: ShelfVideo[] = (data ?? [])
+    .filter((v) => !hiddenIds.has(v.id))
     .map((v) => ({
       id: v.id,
       title: v.title,
@@ -35,6 +50,7 @@ async function Watch() {
       sort: (v.chapters?.chapter_number ?? 0) * 1000 + (v.topics?.topic_number ?? 0),
     }))
     .sort((a, b) => a.group.localeCompare(b.group) || a.sort - b.sort);
+  const videos = [...fromParents, ...classVideos];
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
@@ -45,7 +61,7 @@ async function Watch() {
         </Link>
         <div>
           <h1 className="text-2xl font-extrabold">Watch ▶️</h1>
-          <p className="text-sm text-slate-500">Videos your teachers picked for Class {child.grade_id}</p>
+          <p className="text-sm text-slate-500">Videos picked for you by your grown-ups</p>
         </div>
       </header>
       {videos.length ? (

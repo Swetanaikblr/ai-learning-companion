@@ -195,6 +195,29 @@ export type Database = {
           },
         ]
       }
+      child_hidden_video_links: {
+        Row: {
+          child_id: string
+          created_at: string
+          family_id: string
+          video_link_id: string
+        }
+        Insert: {
+          child_id: string
+          created_at?: string
+          family_id: string
+          video_link_id: string
+        }
+        Update: {
+          child_id?: string
+          created_at?: string
+          family_id?: string
+          video_link_id?: string
+        }
+        Relationships: [
+
+        ]
+      }
       child_pins: {
         Row: {
           child_id: string
@@ -370,6 +393,65 @@ export type Database = {
             referencedRelation: "families"
             referencedColumns: ["id"]
           },
+        ]
+      }
+      child_videos: {
+        Row: {
+          channel: string | null
+          child_id: string
+          created_at: string
+          created_by: string | null
+          duration_seconds: number | null
+          family_id: string
+          id: string
+          kind: string
+          mime_type: string | null
+          size_bytes: number | null
+          storage_path: string | null
+          thumbnail_url: string | null
+          title: string
+          updated_at: string
+          visible: boolean
+          youtube_id: string | null
+        }
+        Insert: {
+          channel?: string | null
+          child_id: string
+          created_at?: string
+          created_by?: string | null
+          duration_seconds?: number | null
+          family_id: string
+          id?: string
+          kind: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          storage_path?: string | null
+          thumbnail_url?: string | null
+          title: string
+          updated_at?: string
+          visible?: boolean
+          youtube_id?: string | null
+        }
+        Update: {
+          channel?: string | null
+          child_id?: string
+          created_at?: string
+          created_by?: string | null
+          duration_seconds?: number | null
+          family_id?: string
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          storage_path?: string | null
+          thumbnail_url?: string | null
+          title?: string
+          updated_at?: string
+          visible?: boolean
+          youtube_id?: string | null
+        }
+        Relationships: [
+
         ]
       }
       child_subjects: {

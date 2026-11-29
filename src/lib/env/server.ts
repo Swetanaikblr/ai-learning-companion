@@ -19,6 +19,8 @@ const serverSchema = z.object({
   GEMINI_MODEL: z.string().min(1).default("gemini-flash-lite-latest"),
   /** Gemini text-to-speech model for the companion's natural voice (uses GEMINI_API_KEY). */
   GEMINI_TTS_MODEL: z.string().min(1).default("gemini-3.8-flash-lite-tts"),
+  /** YouTube Data API key: lets parents search YouTube by topic (pasting links works without it). */
+  YOUTUBE_API_KEY: z.string().min(1).optional(),
   GROQ_API_KEY: z.string().min(1).optional(),
   GROQ_MODEL: z.string().min(1).default("llama-3.3-70b-versatile"),
   OLLAMA_BASE_URL: z.url().optional(),
@@ -44,6 +46,7 @@ export function getServerEnv(): ServerEnv {
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     GEMINI_MODEL: process.env.GEMINI_MODEL || undefined,
     GEMINI_TTS_MODEL: process.env.GEMINI_TTS_MODEL || undefined,
+    YOUTUBE_API_KEY: process.env.YOUTUBE_API_KEY || undefined,
     GROQ_API_KEY: process.env.GROQ_API_KEY || undefined,
     GROQ_MODEL: process.env.GROQ_MODEL || undefined,
     OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || undefined,

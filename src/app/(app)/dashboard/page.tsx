@@ -79,6 +79,9 @@ async function FamilyOverview() {
               <Link href={`/children/${child.id}/tests`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 📝 Tests
               </Link>
+              <Link href={`/children/${child.id}/videos`} className={`col-span-2 ${buttonVariants({ variant: "secondary", size: "sm" })}`}>
+                🎬 Videos
+              </Link>
             </div>
             </div>
           ))}

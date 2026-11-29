@@ -53,7 +53,10 @@ async function ChildProfile({ params, searchParams }: PageProps<"/children/[chil
             <Badge tone={detail.hasPin ? "success" : "warning"}>{detail.hasPin ? "PIN set" : "No PIN"}</Badge>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/children/${child.id}/videos`} className={buttonVariants({ variant: "secondary" })}>
+            🎬 Videos
+          </Link>
           <Link href={`/children/${child.id}/tests`} className={buttonVariants({ variant: "secondary" })}>
             📝 Tests
           </Link>

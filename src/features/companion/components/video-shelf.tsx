@@ -11,17 +11,20 @@ export interface ShelfVideo {
   startSeconds: number | null;
   group: string;
   topic: string | null;
+  /** A video file the parent uploaded (played with the browser's own player). */
+  fileUrl?: string | null;
+  thumbnail?: string | null;
 }
 
-/** Approved videos for the child's class, played inside the app (YouTube privacy mode). */
+/** Videos the parent approved, played inside the app (YouTube privacy mode, or the parent's own uploads). */
 export function VideoShelf({ videos }: { videos: ShelfVideo[] }) {
   const [playing, setPlaying] = useState<ShelfVideo | null>(null);
   const groups = [...new Set(videos.map((v) => v.group))];
-  const embed = playing ? youtubeEmbedUrl(playing.url, playing.startSeconds) : null;
+  const embed = playing && !playing.fileUrl ? youtubeEmbedUrl(playing.url, playing.startSeconds) : null;
 
   return (
     <>
-      {playing && embed ? (
+      {playing && (embed || playing.fileUrl) ? (
         <div className="mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg">
           <div className="flex items-center justify-between gap-3 px-4 py-2.5">
             <p className="truncate font-semibold">{playing.title}</p>
@@ -30,6 +33,9 @@ export function VideoShelf({ videos }: { videos: ShelfVideo[] }) {
             </button>
           </div>
           <div className="aspect-video w-full bg-black">
+            {playing.fileUrl ? (
+              <video src={playing.fileUrl} controls autoPlay playsInline className="h-full w-full" />
+            ) : (
             <iframe
               src={`${embed}&autoplay=1`}
               title={playing.title}
@@ -39,6 +45,7 @@ export function VideoShelf({ videos }: { videos: ShelfVideo[] }) {
               referrerPolicy="strict-origin-when-cross-origin"
               sandbox="allow-scripts allow-same-origin allow-presentation"
             />
+            )}
           </div>
         </div>
       ) : null}
@@ -51,12 +58,17 @@ export function VideoShelf({ videos }: { videos: ShelfVideo[] }) {
               {videos
                 .filter((v) => v.group === group)
                 .map((v) => {
-                  const inApp = Boolean(youtubeEmbedUrl(v.url));
+                  const inApp = Boolean(v.fileUrl || youtubeEmbedUrl(v.url));
                   const content = (
                     <>
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
-                        <PlayCircle className="h-6 w-6" />
-                      </span>
+                      {v.thumbnail ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- YouTube thumbnail
+                        <img src={v.thumbnail} alt="" className="aspect-video w-20 shrink-0 rounded-xl bg-slate-100 object-cover" loading="lazy" />
+                      ) : (
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600">
+                          <PlayCircle className="h-6 w-6" />
+                        </span>
+                      )}
                       <span className="min-w-0 text-left">
                         <span className="block truncate font-semibold text-slate-800">{v.title}</span>
                         <span className="block truncate text-xs text-slate-500">

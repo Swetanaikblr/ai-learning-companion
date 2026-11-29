@@ -604,4 +604,37 @@ describe("child onboarding and PIN access", () => {
       assert.equal(Number(a.marks_awarded), 4.5, "another family's update changed nothing");
     });
   });
+
+  test("family videos: parents add and tick videos; the child sees only ticked ones; other families see nothing", async () => {
+    const shown = "9c000000-0000-4000-8000-000000000001";
+    const hidden = "9c000000-0000-4000-8000-000000000002";
+    await asUser(db, PARENT_A, async () => {
+      await db.query(
+        `insert into public.child_videos (id, family_id, child_id, kind, youtube_id, title, visible) values
+           ($1, $3, $4, 'youtube', 'dQw4w9WgXcQ', 'Crops explained', true),
+           ($2, $3, $4, 'upload', null, 'Our farm trip', false)`,
+        [shown, hidden, FAMILY_A, AARAV],
+      ).catch(async (e) => {
+        // the upload row needs a storage path
+        assert.match(String(e), /kind_fields/);
+        await db.query(`insert into public.child_videos (id, family_id, child_id, kind, youtube_id, title, visible) values ($1, $2, $3, 'youtube', 'dQw4w9WgXcQ', 'Crops explained', true)`, [shown, FAMILY_A, AARAV]);
+        await db.query(`insert into public.child_videos (id, family_id, child_id, kind, storage_path, mime_type, title, visible) values ($1, $2, $3, 'upload', 'f/c/videos/x.mp4', 'video/mp4', 'Our farm trip', false)`, [hidden, FAMILY_A, AARAV]);
+      });
+      await rejects(db.query(`insert into public.child_videos (family_id, child_id, kind, youtube_id, title) values ($1, $2, 'youtube', 'not-an-id', 'x')`, [FAMILY_A, AARAV]), /youtube_id_check/);
+      await rejects(db.query(`insert into public.child_videos (family_id, child_id, kind, youtube_id, title) values ($1, $2, 'youtube', 'dQw4w9WgXcQ', 'again')`, [FAMILY_A, AARAV]), /duplicate key/);
+      assert.equal(await count("select * from public.child_videos where child_id = $1", [AARAV]), 2);
+    });
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.equal(await count("select * from public.child_videos where child_id = $1", [AARAV]), 1, "only the ticked video");
+      await db.query("update public.child_videos set visible = true where id = $1", [hidden]);
+    });
+    await asUser(db, PARENT_A, async () => {
+      const [row] = await rows("select visible from public.child_videos where id = $1", [hidden]);
+      assert.equal(row.visible, false, "a child cannot tick videos");
+    });
+    await asUser(db, PARENT_B, async () => {
+      assert.equal(await count("select * from public.child_videos where child_id = $1", [AARAV]), 0);
+      await rejects(db.query(`insert into public.child_videos (family_id, child_id, kind, youtube_id, title) values ($1, $2, 'youtube', 'aaaaaaaaaaa', 'x')`, [FAMILY_A, AARAV]), /row-level security/);
+    });
+  });
 });
