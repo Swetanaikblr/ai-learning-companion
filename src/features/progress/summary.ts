@@ -44,7 +44,11 @@ export interface QuizRow {
   title: string;
   percentage: number;
   submitted_at: string;
+  subject?: string | null;
 }
+
+/** Apps counted as hobbies and play (not studying). */
+export const HOBBY_MODULES = ["draw", "move", "watch", "game"] as const;
 
 export interface ChapterProgress {
   key: string;
@@ -159,6 +163,27 @@ export function summarize(
     if (q.submitted_at > c.lastStudied) c.lastStudied = q.submitted_at;
   }
   const chapterList = [...chapters.values()].sort((a, b) => b.lastStudied.localeCompare(a.lastStudied));
+
+  // Subjects studied: study time by subject, chapters and quizzes per subject.
+  const bySubject = new Map<string, { minutes: number; chapters: Set<string>; quizzes: number }>();
+  const subjectEntry = (name: string) => {
+    const e = bySubject.get(name) ?? { minutes: 0, chapters: new Set<string>(), quizzes: 0 };
+    bySubject.set(name, e);
+    return e;
+  };
+  for (const u of usage) {
+    const subject = typeof u.detail?.subject === "string" ? (u.detail.subject as string) : "";
+    if (!subject || !keys.includes(dayKey(u.started_at, timeZone)) || (u.detail?.mode as string | undefined) === "break") continue;
+    subjectEntry(subject).minutes += u.active_seconds / 60;
+  }
+  for (const c of chapterList) if (c.subject) subjectEntry(c.subject).chapters.add(c.key);
+  for (const q of quizzes) if (q.subject) subjectEntry(q.subject).quizzes += 1;
+  const subjects = [...bySubject.entries()]
+    .map(([name, e]) => ({ name, minutes: Math.round(e.minutes), chapters: e.chapters.size, quizzes: e.quizzes }))
+    .sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name));
+
+  // Hobbies and play: drawing, Move, videos and games.
+  const hobbyItems = HOBBY_MODULES.map((m) => ({ module: m, label: MODULE_LABELS[m] ?? m, minutes: Math.round((byModule.get(m) ?? 0) / 60) }));
   const allScores = [...scores.values()].flat();
 
   // Water, breaks and exercise (exercise minutes = Move time while a routine was running)
@@ -187,6 +212,8 @@ export function summarize(
     activeDays: daily.filter((d) => d.minutes > 0).length,
     modules,
     daily,
+    subjects,
+    hobbies: { minutes: hobbyItems.reduce((n, h) => n + h.minutes, 0), items: hobbyItems },
     questions: { total: questions.length, topics, concerns },
     chapters: chapterList,
     pagesStudied: chapterList.reduce((n, c) => n + c.pages, 0),

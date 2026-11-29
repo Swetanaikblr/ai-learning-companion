@@ -1,5 +1,4 @@
 import "server-only";
-import { listStudyChapters } from "@/features/study/server";
 import type { ParentContext } from "@/lib/auth/parent";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/types/database";
@@ -26,11 +25,27 @@ async function ownChild(ctx: ParentContext, childId: string) {
   return data;
 }
 
+/**
+ * Every subject of the child's class with its chapters, whether or not a
+ * textbook has been uploaded (parents may have notes for Maths before the book).
+ */
+async function classSubjects(child: ChildRow) {
+  if (!child.grade_id) return [];
+  const { data } = await createAdminClient()
+    .schema("academic")
+    .from("subjects")
+    .select("id, name, display_order, chapters(id, chapter_number, title)")
+    .eq("grade_id", child.grade_id)
+    .eq("board_code", child.board)
+    .order("display_order");
+  return (data ?? []).map((s) => ({ id: s.id, name: s.name, chapters: [...(s.chapters ?? [])].sort((a, b) => a.chapter_number - b.chapter_number) }));
+}
+
 /** Subjects and chapters to tag materials with, and the groups already used. */
 export async function materialOptions(ctx: ParentContext, childId: string) {
   const child = await ownChild(ctx, childId);
   const [subjects, { data: groups }] = await Promise.all([
-    listStudyChapters(child).catch(() => []),
+    classSubjects(child),
     ctx.supabase.from("family_documents").select("collection").eq("child_id", child.id).not("collection", "is", null),
   ]);
   const used = [...new Set((groups ?? []).map((g) => g.collection!).filter(Boolean))];
@@ -76,7 +91,7 @@ export async function addMaterial(ctx: ParentContext, childId: string, input: Ne
     if (f.size <= 0 || f.size > MAX_MATERIAL_BYTES) throw new MaterialError("Each file can be up to 25 MB.");
   }
   // Subject and chapter must be from the child's own class.
-  const options = await listStudyChapters(child).catch(() => []);
+  const options = await classSubjects(child);
   const subject = input.subjectId ? options.find((s) => s.id === input.subjectId) : null;
   if (input.subjectId && !subject) throw new MaterialError("Choose one of your child's subjects.");
   if (input.chapterId && !subject?.chapters.some((c) => c.id === input.chapterId)) throw new MaterialError("Choose a chapter from that subject.");

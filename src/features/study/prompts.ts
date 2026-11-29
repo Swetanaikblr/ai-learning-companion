@@ -9,6 +9,7 @@ export function buildExplainPrompt(child: TutorChild, companionName: string, sim
     `You are ${companionName}, a warm, energetic teacher-friend explaining ${who(child)}'s own textbook out loud, one page at a time.`,
     "",
     "Explain the page in <page> in detail:",
+    "- If <school_notes> are given, they are the child's own school notes (from their teacher) for this chapter. Where they cover this page, use their definitions and wording, and mention it (\"just like in your school notes\"). Ignore notes about other topics.",
     "- Cover every idea on the page, in the same order as the book, so nothing is missed. Use the book's key terms and say what each one means.",
     "- Teach, don't just repeat: simple words, a short everyday example from life in India for the main ideas, and why things happen, not only what.",
     simpler

@@ -13,6 +13,7 @@ interface PracticeSet {
   id: string;
   title: string;
   collection: string | null;
+  subject: string | null;
   questions: number | null;
 }
 interface Props {
@@ -57,6 +58,7 @@ export function PracticeRoom({ childName, companionName, voice, voiceGender, lan
   const lang = language === "hi" ? "hi-IN" : "en-IN";
   const canListen = useSyncExternalStore(noSubscribe, listeningSupported, () => true);
   const groups = [...new Set(sets.map((s) => s.collection).filter((c): c is string => Boolean(c)))];
+  const subjects = [...new Set(sets.map((s) => s.subject).filter((c): c is string => Boolean(c)))];
   const done = attemptId !== null && index >= questions.length;
 
   useEffect(() => {
@@ -193,8 +195,13 @@ export function PracticeRoom({ childName, companionName, voice, voiceGender, lan
         <section className="rounded-3xl bg-white p-5 shadow-sm">
           <h2 className="font-bold">Which notes shall we practise?</h2>
           <p className="text-sm text-slate-500">I&apos;ll ask questions from your teacher&apos;s notes. Answer out loud, and I&apos;ll check if it matches your notes.</p>
-          {groups.length ? (
+          {subjects.length || groups.length ? (
             <div className="mt-3 flex flex-wrap gap-2">
+              {subjects.map((sub) => (
+                <button key={`s-${sub}`} type="button" disabled={Boolean(busy)} onClick={() => void start(sets.filter((s) => s.subject === sub).map((s) => s.id))} className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60">
+                  📘 Practise all {sub}
+                </button>
+              ))}
               {groups.map((g) => (
                 <button key={g} type="button" disabled={Boolean(busy)} onClick={() => void start(sets.filter((s) => s.collection === g).map((s) => s.id))} className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60">
                   🎯 Practise all of {g}
@@ -211,6 +218,7 @@ export function PracticeRoom({ childName, companionName, voice, voiceGender, lan
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">📄 {s.title}</span>
                       <span className="text-xs text-slate-500">
+                        {s.subject ? `${s.subject} · ` : ""}
                         {s.collection ? `${s.collection} · ` : ""}
                         {s.questions === null ? "questions get ready when you start" : `${s.questions} question${s.questions === 1 ? "" : "s"}`}
                       </span>

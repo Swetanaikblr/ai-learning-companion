@@ -130,3 +130,26 @@ describe("quizzes on the dashboard", () => {
     assert.ok(insights(s, "Saiish", 7).some((l) => l === "Saiish took 3 quizzes with an average score of 63%."));
   });
 });
+
+describe("subjects studied and hobbies", () => {
+  const extra: UsageRow[] = [
+    ...usage,
+    { module: "study", detail: { chapterId: "m1", chapter: "Ch 2: Fractions", subject: "Mathematics", mode: "explain", pages: [3] }, started_at: at(1), active_seconds: 600 },
+    { module: "draw", detail: {}, started_at: at(0), active_seconds: 900 },
+    { module: "game", detail: {}, started_at: at(1), active_seconds: 1200 },
+    { module: "move", detail: { mode: "exercise" }, started_at: at(1), active_seconds: 300 },
+  ];
+  const s = summarize(extra, messages, { days: 7, timeZone: TZ, dailyGoalMinutes: 60, now: NOW, quizzes: [{ chapter_id: "m1", title: "Fractions quiz", percentage: 80, submitted_at: at(1), subject: "Mathematics" }] });
+
+  test("time per subject (breaks excluded), with chapters and quizzes", () => {
+    assert.deepEqual(s.subjects, [
+      { name: "Science", minutes: 35, chapters: 1, quizzes: 0 },
+      { name: "Mathematics", minutes: 10, chapters: 1, quizzes: 1 },
+    ]);
+  });
+
+  test("hobby time: drawing, Move, videos and games", () => {
+    assert.equal(s.hobbies.minutes, 40);
+    assert.deepEqual(s.hobbies.items.filter((h) => h.minutes).map((h) => [h.module, h.minutes]), [["draw", 15], ["move", 5], ["game", 20]]);
+  });
+});

@@ -303,7 +303,7 @@ export async function startTutorTurn({ child, question, conversationId, subjectI
       ? Promise.resolve([] as BookExcerpt[])
       : findBookExcerpts(child, retrievalQuery(question, previousQuestion), subjectId ?? activeConversation.subject_id, companion),
     // Study help also looks in the child's own materials (school notes, notebook, worksheets).
-    companion ? Promise.resolve([] as BookExcerpt[]) : findFamilyNotes(child, retrievalQuery(question, previousQuestion)),
+    companion ? Promise.resolve([] as BookExcerpt[]) : findFamilyNotes(child, retrievalQuery(question, previousQuestion), 3, subjectId ?? activeConversation.subject_id),
   ]);
   const excerpts = [...bookExcerpts, ...notes];
   const book = buildBookExcerpts(excerpts, await findLinkedVideos(child, excerpts));

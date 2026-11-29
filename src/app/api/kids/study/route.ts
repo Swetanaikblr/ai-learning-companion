@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { kidAppSession } from "@/features/kids/settings";
+import { notesForPage } from "@/features/materials/search";
 import { parseAssessment, type Assessment } from "@/features/study/pages";
 import { buildAssessPrompt, buildExplainPrompt, pageTurn } from "@/features/study/prompts";
 import { getStudyChapter } from "@/features/study/server";
@@ -82,6 +83,8 @@ export async function POST(request: Request) {
   const where = { chapter: chapter.number, chapter_title: chapter.title, page: page.page, topics: page.topics };
 
   if (input.action === "explain") {
+    // The child's school notes for this chapter (if a parent added them), used alongside the book.
+    const schoolNotes = await notesForPage(child, chapter.id, page.text).catch(() => "");
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
@@ -95,7 +98,7 @@ export async function POST(request: Request) {
         try {
           const result = await streamChat({
             system: buildExplainPrompt(profile, companionName, input.simpler),
-            messages: [{ role: "user", content: pageTurn(page.text, input.simpler ? "Please explain this page again, more simply." : "Please explain this page.") }],
+            messages: [{ role: "user", content: pageTurn(page.text, `${schoolNotes ? `<school_notes>\n${schoolNotes}\n</school_notes>\n\n` : ""}${input.simpler ? "Please explain this page again, more simply." : "Please explain this page."}`) }],
             maxTokens: 1500,
             signal: request.signal,
             onText: push,

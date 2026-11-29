@@ -17,7 +17,8 @@ export function MaterialList({ childId, items }: { childId: string; items: Mater
 
   if (!items.length) return <p className="text-sm text-muted-foreground">No materials yet. Upload school notes, notebook photos or a worksheet above.</p>;
 
-  const groups = [...new Set(items.map((i) => i.collection ?? ""))].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
+  // Grouped by subject: everything for Maths together, then Science, and so on.
+  const groups = [...new Set(items.map((i) => i.subject ?? ""))].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
   const act = (fn: () => Promise<{ ok: boolean; error?: string }>) =>
     start(async () => {
       const res = await fn();
@@ -29,18 +30,20 @@ export function MaterialList({ childId, items }: { childId: string; items: Mater
     <div className="flex flex-col gap-5">
       {groups.map((g) => (
         <section key={g || "none"}>
-          <h3 className="mb-2 text-sm font-semibold">{g || "Not in a group"}</h3>
+          <h3 className="mb-2 text-sm font-semibold">
+            {g || "Not for one subject"} <span className="font-normal text-muted-foreground">· {items.filter((i) => (i.subject ?? "") === g).length}</span>
+          </h3>
           <ul className="flex flex-col divide-y divide-border rounded-xl border border-border">
             {items
-              .filter((i) => (i.collection ?? "") === g)
+              .filter((i) => (i.subject ?? "") === g)
               .map((m) => (
                 <li key={m.id} className="flex flex-wrap items-start gap-3 px-3 py-3">
                   <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">{m.url && !m.files.length ? <Link2 className="h-4 w-4" /> : <FileText className="h-4 w-4" />}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{m.title}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {[kindLabel(m.kind), m.subject, m.chapter, m.pages ? `${m.pages} page${m.pages === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
+                    <p className="font-medium">
+                      {m.title} {m.collection ? <span className="ml-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-900/40 dark:text-brand-200">{m.collection}</span> : null}
                     </p>
+                    <p className="text-xs text-muted-foreground">{[kindLabel(m.kind), m.chapter, m.pages ? `${m.pages} page${m.pages === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}</p>
                     {m.note ? <p className="mt-0.5 text-xs italic text-muted-foreground">{m.note}</p> : null}
                     {m.questions || m.lastPractice ? (
                       <p className="mt-0.5 text-xs text-muted-foreground">

@@ -23,15 +23,18 @@ export async function loadProgress(ctx: ParentContext, childId: string, days: nu
       .gte("day", dayKey(since, timeZone)),
     ctx.supabase
       .from("quiz_attempts")
-      .select("percentage, submitted_at, quizzes(title, chapter_id)")
+      .select("percentage, submitted_at, quizzes(title, chapter_id, subject_id)")
       .eq("child_id", childId)
       .not("submitted_at", "is", null)
       .gte("submitted_at", since)
       .limit(500),
   ]);
+  const subjectIds = [...new Set((attempts ?? []).map((a) => (a.quizzes as { subject_id: string | null } | null)?.subject_id).filter((x): x is string => Boolean(x)))];
+  const { data: subjects } = subjectIds.length ? await ctx.supabase.schema("academic").from("subjects").select("id, name").in("id", subjectIds) : { data: [] as { id: string; name: string }[] };
+  const subjectName = new Map((subjects ?? []).map((x) => [x.id, x.name]));
   const quizzes: QuizRow[] = (attempts ?? []).map((a) => {
-    const quiz = a.quizzes as { title: string; chapter_id: string | null } | null;
-    return { chapter_id: quiz?.chapter_id ?? null, title: quiz?.title ?? "Quiz", percentage: Number(a.percentage ?? 0), submitted_at: a.submitted_at! };
+    const quiz = a.quizzes as { title: string; chapter_id: string | null; subject_id: string | null } | null;
+    return { chapter_id: quiz?.chapter_id ?? null, title: quiz?.title ?? "Quiz", percentage: Number(a.percentage ?? 0), submitted_at: a.submitted_at!, subject: quiz?.subject_id ? subjectName.get(quiz.subject_id) ?? null : null };
   });
   return {
     summary: summarize((usage ?? []) as never, messages ?? [], { days, timeZone, dailyGoalMinutes: prefs?.daily_study_goal_minutes ?? 60, wellbeing: (wellbeing ?? []) as WellbeingRow[], quizzes }),

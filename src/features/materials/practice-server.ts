@@ -44,12 +44,15 @@ async function questionsOf(child: ChildRow, documentIds: string[]) {
 export async function listPracticeSets(child: ChildRow) {
   const admin = createAdminClient();
   const [{ data: docs }, { data: attempts }] = await Promise.all([
-    admin.from("family_documents").select("id, title, collection, document_type, qa, file_paths").eq("child_id", child.id).eq("status", "ready").order("created_at", { ascending: false }).limit(100),
+    admin.from("family_documents").select("id, title, collection, document_type, qa, file_paths, subject_id").eq("child_id", child.id).eq("status", "ready").order("created_at", { ascending: false }).limit(100),
     admin.from("practice_attempts").select("id, title, asked, correct, partly, created_at").eq("child_id", child.id).order("created_at", { ascending: false }).limit(5),
   ]);
+  const subjectIds = [...new Set((docs ?? []).map((d) => d.subject_id).filter((x): x is string => Boolean(x)))];
+  const { data: subjects } = subjectIds.length ? await admin.schema("academic").from("subjects").select("id, name").in("id", subjectIds) : { data: [] as { id: string; name: string }[] };
+  const subjectOf = new Map((subjects ?? []).map((x) => [x.id, x.name]));
   const sets = (docs ?? [])
     .filter((d) => d.file_paths.length && PRACTICE_KINDS.includes(d.document_type))
-    .map((d) => ({ id: d.id, title: d.title, collection: d.collection, questions: Array.isArray(d.qa) ? d.qa.length : null }))
+    .map((d) => ({ id: d.id, title: d.title, collection: d.collection, subject: d.subject_id ? subjectOf.get(d.subject_id) ?? null : null, questions: Array.isArray(d.qa) ? d.qa.length : null }))
     .filter((d) => d.questions !== 0);
   // Links the AI couldn't read (e.g. Scribd), so the empty screen can say why.
   const linksOnly = (docs ?? []).filter((d) => !d.file_paths.length).length;

@@ -66,3 +66,12 @@ const STOP = new Set("the a an and or of to in on for is are was were be what wh
 export function searchTerms(question: string, max = 8) {
   return [...new Set(question.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)))].slice(0, max);
 }
+
+/** The most frequent meaningful words in a passage (for finding notes that match a book page). */
+export function keyTerms(text: string, max = 8) {
+  const counts = new Map<string, number>();
+  for (const w of text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/)) {
+    if (w.length > 3 && !STOP.has(w)) counts.set(w, (counts.get(w) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, max).map(([w]) => w);
+}

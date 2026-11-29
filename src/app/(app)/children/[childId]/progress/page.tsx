@@ -101,13 +101,44 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Time in app" value={formatMinutes(s.totalMinutes)} hint={days > 1 ? `${s.activeDays} of ${days} days active` : undefined} />
         <Stat label="Study time" value={formatMinutes(s.studyMinutes)} hint={`Today ${s.todayStudyMinutes} of ${s.dailyGoalMinutes} min goal`} />
         <Stat label="Questions asked" value={String(s.questions.total)} hint={s.questions.concerns ? `⚠ ${s.questions.concerns} to look at` : "No concerns"} />
+        <Stat label="Subjects studied" value={String(s.subjects.length)} hint={s.subjects.length ? s.subjects.map((x) => x.name).join(", ") : "None yet"} />
         <Stat label="Book pages studied" value={String(s.pagesStudied)} hint={`${s.chapters.length} chapter${s.chapters.length === 1 ? "" : "s"}`} />
         <Stat label="Understanding" value={s.understanding === null ? "–" : `${s.understanding}%`} hint="Average when explaining pages back" />
         <Stat label="Quizzes" value={s.quizzes.average === null ? "–" : `${s.quizzes.average}%`} hint={`${s.quizzes.taken} quiz${s.quizzes.taken === 1 ? "" : "zes"} taken`} />
+        <Stat
+          label="Hobbies & play"
+          value={formatMinutes(s.hobbies.minutes)}
+          hint={s.hobbies.minutes ? s.hobbies.items.filter((h) => h.minutes).map((h) => `${h.label} ${h.minutes}m`).join(" · ") : "Drawing, Move, videos, games"}
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Time per subject</CardTitle>
+            <CardDescription>Studying chapters, with chapters covered and quizzes taken in each subject.</CardDescription>
+          </CardHeader>
+          <CardContent className="p-5">
+            <HBarChart
+              unit="min"
+              empty={`No subject studied ${days === 1 ? "today" : "in this period"}.`}
+              rows={s.subjects.map((x) => ({ label: x.name, value: x.minutes, note: [x.chapters ? `${x.chapters} chapter${x.chapters === 1 ? "" : "s"}` : "", x.quizzes ? `${x.quizzes} quiz${x.quizzes === 1 ? "" : "zes"}` : ""].filter(Boolean).join(" · ") || undefined }))}
+            />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Hobbies & play</CardTitle>
+            <CardDescription>Time spent drawing, moving, watching videos and playing games.</CardDescription>
+          </CardHeader>
+          <CardContent className="p-5">
+            <HBarChart unit="min" empty={`No hobby time ${days === 1 ? "today" : "in this period"}.`} rows={s.hobbies.items.filter((h) => h.minutes).map((h) => ({ label: h.label, value: h.minutes }))} />
+          </CardContent>
+        </Card>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">

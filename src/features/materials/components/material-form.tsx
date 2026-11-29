@@ -52,6 +52,7 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
   const [collection, setCollection] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const subject = subjects.find((s) => s.id === subjectId);
@@ -148,9 +149,37 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
 
       {mode === "files" ? (
         <div>
-          <input ref={input} type="file" multiple accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,.heif,image/*,application/pdf" onChange={(e) => pick(e.target.files)} disabled={Boolean(busy)} className="text-sm file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm file:font-medium" aria-label="Choose files" />
-          <p className="mt-1 text-xs text-muted-foreground">PDF, Word, or photos of notebook pages (select all the pages together; they become one item). Up to {MAX_MATERIAL_FILES} files.</p>
-          {files.length > 1 ? <p className="mt-1 text-xs">{files.length} files chosen</p> : null}
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              if (!busy) pick(e.dataTransfer.files);
+            }}
+            className={cn(
+              "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors",
+              dragging ? "border-brand-500 bg-brand-50 dark:bg-brand-950/40" : "border-border hover:border-brand-400 hover:bg-muted/50",
+              busy && "pointer-events-none opacity-60",
+            )}
+          >
+            <FileUp className="h-7 w-7 text-brand-600" aria-hidden />
+            <span className="font-medium">{files.length ? `${files.length} file${files.length === 1 ? "" : "s"} chosen` : "Click to choose files, or drag them here"}</span>
+            <span className="text-xs text-muted-foreground">PDF, Word, or photos of notebook pages (select all the pages together; they become one item). Up to {MAX_MATERIAL_FILES} files.</span>
+            <input ref={input} type="file" multiple accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,.heif,image/*,application/pdf" onChange={(e) => pick(e.target.files)} disabled={Boolean(busy)} className="sr-only" aria-label="Choose files" />
+          </label>
+          {files.length ? (
+            <ul className="mt-2 flex flex-wrap gap-1.5 text-xs">
+              {files.map((f) => (
+                <li key={f.name + f.size} className="rounded-full bg-muted px-2.5 py-1">
+                  {f.name} · {(f.size / 1024 / 1024).toFixed(1)} MB
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : (
         <Field label="Link" htmlFor="m-url" hint="The AI can read Google Drive and Google Docs files shared as “Anyone with the link”, Dropbox links, and links straight to a PDF or photo. Sites that need signing in (like Scribd) can't be read: download the file and upload it instead.">
@@ -159,19 +188,7 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Title" htmlFor="m-title">
-          <Input id="m-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="e.g. Science notes – Chapter 3" disabled={Boolean(busy)} />
-        </Field>
-        <Field label="What is it?" htmlFor="m-kind">
-          <Select id="m-kind" value={kind} onChange={(e) => setKind(e.target.value)} disabled={Boolean(busy)}>
-            {MATERIAL_KINDS.map((k) => (
-              <option key={k.value} value={k.value}>
-                {k.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Subject (optional)" htmlFor="m-subject">
+        <Field label="Subject" htmlFor="m-subject" hint="Everything for a subject is kept together and used when your child studies it.">
           <Select
             id="m-subject"
             value={subjectId}
@@ -181,7 +198,7 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
             }}
             disabled={Boolean(busy)}
           >
-            <option value="">Any subject</option>
+            <option value="">Not for one subject</option>
             {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -195,6 +212,18 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
             {subject?.chapters.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Title" htmlFor="m-title">
+          <Input id="m-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="e.g. Science notes – Chapter 3" disabled={Boolean(busy)} />
+        </Field>
+        <Field label="What is it?" htmlFor="m-kind">
+          <Select id="m-kind" value={kind} onChange={(e) => setKind(e.target.value)} disabled={Boolean(busy)}>
+            {MATERIAL_KINDS.map((k) => (
+              <option key={k.value} value={k.value}>
+                {k.label}
               </option>
             ))}
           </Select>
