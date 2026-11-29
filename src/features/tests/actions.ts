@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireParent } from "@/lib/auth/parent";
 import { DURATIONS, TOTAL_MARKS } from "./paper";
-import { TestError, createTestPaper, deleteTest, regeneratePaper, scheduleExam, unscheduleExam } from "./server";
+import { TestError, adjustMarks, createTestPaper, deleteTest, regeneratePaper, scheduleExam, unscheduleExam } from "./server";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -78,6 +78,19 @@ export async function removeTest(childId: string, testId: string): Promise<Resul
   try {
     if (!ids.safeParse({ childId, testId }).success) throw new TestError("Test not found.");
     await deleteTest(await requireParent(), childId, testId);
+    revalidatePath(`/children/${childId}/tests`);
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function changeMarks(childId: string, testId: string, questionId: string, marks: number): Promise<Result> {
+  try {
+    if (!ids.safeParse({ childId, testId }).success || !z.uuid().safeParse(questionId).success) throw new TestError("Answer not found.");
+    if (!Number.isFinite(marks)) throw new TestError("Enter a number.");
+    await adjustMarks(await requireParent(), childId, testId, questionId, marks);
+    revalidatePath(`/children/${childId}/tests/${testId}`);
     revalidatePath(`/children/${childId}/tests`);
     return { ok: true };
   } catch (error) {

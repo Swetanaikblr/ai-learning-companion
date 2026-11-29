@@ -1463,6 +1463,12 @@ export type Database = {
           graded_by: string | null
           id: string
           overall_feedback: string | null
+          photo_paths: string[]
+          reading: Json
+          stage: string
+          started_at: string | null
+          time_up_at: string | null
+          uploaded_at: string | null
           status: string
           submitted_at: string | null
           test_id: string
@@ -1476,6 +1482,12 @@ export type Database = {
           graded_by?: string | null
           id?: string
           overall_feedback?: string | null
+          photo_paths?: string[]
+          reading?: Json
+          stage?: string
+          started_at?: string | null
+          time_up_at?: string | null
+          uploaded_at?: string | null
           status?: string
           submitted_at?: string | null
           test_id: string
@@ -1489,6 +1501,12 @@ export type Database = {
           graded_by?: string | null
           id?: string
           overall_feedback?: string | null
+          photo_paths?: string[]
+          reading?: Json
+          stage?: string
+          started_at?: string | null
+          time_up_at?: string | null
+          uploaded_at?: string | null
           status?: string
           submitted_at?: string | null
           test_id?: string

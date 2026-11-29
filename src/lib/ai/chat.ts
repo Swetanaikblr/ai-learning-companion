@@ -21,6 +21,10 @@ export interface ChatRequest {
   system: string;
   messages: ChatTurn[];
   maxTokens: number;
+  /** Photos sent with the last user message (base64), e.g. answer sheets to read. */
+  images?: { mimeType: "image/jpeg" | "image/png" | "image/webp"; data: string }[];
+  /** Lower for exact work such as reading handwriting or marking (default 0.7). */
+  temperature?: number;
   /** Quick replies (companion) or a bit more care (tutor); used where the provider supports it. */
   effort?: "low" | "medium";
   signal?: AbortSignal;
@@ -93,13 +97,27 @@ export async function streamChat(request: ChatRequest): Promise<ChatResult> {
   return provider === "anthropic" ? streamAnthropic(request) : streamOpenAiCompatible(provider, request);
 }
 
-async function streamAnthropic({ system, messages, maxTokens, effort = "low", signal, onText }: ChatRequest): Promise<ChatResult> {
+/** Index of the last user message (where photos are attached). */
+const lastUserIndex = (messages: ChatTurn[]) => messages.findLastIndex((m) => m.role === "user");
+
+async function streamAnthropic({ system, messages, maxTokens, images, effort = "low", signal, onText }: ChatRequest): Promise<ChatResult> {
+  const at = images?.length ? lastUserIndex(messages) : -1;
   const stream = getAnthropic().beta.messages.stream(
     {
       model: getServerEnv().ANTHROPIC_MODEL,
       max_tokens: maxTokens,
       system,
-      messages,
+      messages: messages.map((m, i) =>
+        i === at
+          ? {
+              role: m.role,
+              content: [
+                ...images!.map((img) => ({ type: "image" as const, source: { type: "base64" as const, media_type: img.mimeType, data: img.data } })),
+                { type: "text" as const, text: m.content },
+              ],
+            }
+          : m,
+      ),
       thinking: { type: "adaptive" },
       output_config: { effort },
       // If a request is declined by a safety classifier, retry it on a suitable fallback model.
@@ -124,8 +142,15 @@ async function streamAnthropic({ system, messages, maxTokens, effort = "low", si
 }
 
 /** Streams from an OpenAI-compatible /chat/completions endpoint (Server-Sent Events). */
-async function streamOpenAiCompatible(provider: Exclude<AiProvider, "anthropic">, { system, messages, maxTokens, signal, onText }: ChatRequest): Promise<ChatResult> {
+async function streamOpenAiCompatible(provider: Exclude<AiProvider, "anthropic">, { system, messages, maxTokens, images, temperature = 0.7, signal, onText }: ChatRequest): Promise<ChatResult> {
   const config = OPENAI_COMPATIBLE[provider];
+  const at = images?.length ? lastUserIndex(messages) : -1;
+  const turns = messages.map((m, i) =>
+    i === at
+      ? { role: m.role, content: [{ type: "text", text: m.content }, ...images!.map((img) => ({ type: "image_url", image_url: { url: `data:${img.mimeType};base64,${img.data}` } }))] }
+      : m,
+  );
+  const timeout = images?.length ? 110_000 : 60_000;
   const model = config.model();
   const key = config.key();
   const send = () =>
@@ -134,13 +159,13 @@ async function streamOpenAiCompatible(provider: Exclude<AiProvider, "anthropic">
       headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
       body: JSON.stringify({
         model,
-        messages: [{ role: "system", content: system }, ...messages],
+        messages: [{ role: "system", content: system }, ...turns],
         // Thinking models count their reasoning in this limit, so leave room.
         max_tokens: Math.max(maxTokens, 2048),
-        temperature: 0.7,
+        temperature,
         stream: true,
       }),
-      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
     });
   let res = await send();
   // Free tiers are sometimes briefly busy (503) or rate-limited (429): try once more.

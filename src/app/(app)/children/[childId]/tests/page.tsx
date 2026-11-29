@@ -14,11 +14,14 @@ export const metadata: Metadata = { title: "Tests" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function status(t: Awaited<ReturnType<typeof listTests>>[number]) {
-  const sub = (t.subjective_submissions as { status: string; total_marks_awarded: number | null }[] | null)?.[0];
-  if (sub?.status === "graded") return { label: `Marked: ${sub.total_marks_awarded ?? 0}/${t.total_marks}`, tone: "success" as const };
-  if (sub && sub.status !== "draft") return { label: "Answers uploaded", tone: "brand" as const };
-  if (t.status === "assigned" && t.scheduled_at) return { label: `Exam ${new Date(t.scheduled_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`, tone: "brand" as const };
+function status(t: Awaited<ReturnType<typeof listTests>>[number], timeZone: string) {
+  const raw = t.subjective_submissions as unknown;
+  const sub = (Array.isArray(raw) ? raw[0] : raw) as { status: string; stage: string; total_marks_awarded: number | null } | null | undefined;
+  if (sub?.stage === "marked") return { label: `Marked: ${sub.total_marks_awarded ?? 0}/${t.total_marks}`, tone: "success" as const };
+  if (sub?.stage === "writing") return { label: "Taking the test now", tone: "brand" as const };
+  if (sub?.stage === "uploading") return { label: "Uploading answers", tone: "brand" as const };
+  if (sub && ["reading", "checking", "marking"].includes(sub.stage)) return { label: "Being marked", tone: "brand" as const };
+  if (t.status === "assigned" && t.scheduled_at) return { label: `Exam ${new Date(t.scheduled_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone })}`, tone: "brand" as const };
   return { label: "Paper ready: print & schedule", tone: "warning" as const };
 }
 
@@ -42,7 +45,7 @@ async function Tests({ params }: PageProps<"/children/[childId]/tests">) {
       {tests.length ? (
         <div className="flex flex-col gap-3">
           {tests.map((t) => {
-            const s = status(t);
+            const s = status(t, ctx.family.timezone || "Asia/Kolkata");
             return (
               <Link key={t.id} href={`/children/${child.id}/tests/${t.id}`} className="group rounded-xl focus-visible:outline-2 focus-visible:outline-brand-600">
                 <Card className="transition-shadow group-hover:shadow-md">

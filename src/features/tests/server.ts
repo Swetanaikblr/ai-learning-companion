@@ -4,6 +4,7 @@ import { streamChat } from "@/lib/ai/chat";
 import type { ParentContext } from "@/lib/auth/parent";
 import type { Json } from "@/types/database";
 import { buildPaperPrompt, marksPlan, paperSource, parsePaper, type Paper, type PaperQuestion } from "./paper";
+import { UPLOAD_MINUTES } from "./marking";
 import type { PaperMeta } from "./pdf";
 
 /*
@@ -28,7 +29,7 @@ export async function paperOptions(ctx: ParentContext, childId: string) {
 export async function listTests(ctx: ParentContext, childId: string) {
   const { data } = await ctx.supabase
     .from("subjective_tests")
-    .select("id, title, status, total_marks, duration_minutes, generated_at, print_ready_at, scheduled_at, created_at, subjective_submissions(status, total_marks_awarded)")
+    .select("id, title, status, total_marks, duration_minutes, generated_at, print_ready_at, scheduled_at, created_at, subjective_submissions(status, stage, total_marks_awarded)")
     .eq("child_id", childId)
     .not("generated_at", "is", null)
     .order("created_at", { ascending: false })
@@ -155,7 +156,8 @@ export async function getTest(ctx: ParentContext, childId: string, testId: strin
     minutes: test.duration_minutes ?? 60,
     instructions: (test.instructions ?? "").split("\n").filter(Boolean),
   };
-  return { test, child, questions: paperQuestions, meta };
+  const questionRefs = (questions ?? []).map((q) => ({ id: q.id, position: q.position }));
+  return { test, child, questions: paperQuestions, questionRefs, meta };
 }
 
 /** Writes a fresh paper for a test that hasn't been printed yet. */
@@ -180,8 +182,8 @@ export async function scheduleExam(ctx: ParentContext, childId: string, testId: 
   if (!current) throw new TestError("Test not found.");
   if (Number.isNaN(scheduledAt.getTime())) throw new TestError("Choose a date and time.");
   if (scheduledAt.getTime() < Date.now() - 5 * 60_000) throw new TestError("Choose a time in the future.");
-  const { data: submission } = await ctx.supabase.from("subjective_submissions").select("status").eq("test_id", testId).maybeSingle();
-  if (submission && submission.status !== "draft") throw new TestError("This test has already been taken.");
+  const { data: submission } = await ctx.supabase.from("subjective_submissions").select("status, started_at").eq("test_id", testId).maybeSingle();
+  if (submission && (submission.status !== "draft" || submission.started_at)) throw new TestError("This test has already been started.");
   const { error } = await ctx.supabase
     .from("subjective_tests")
     .update({ print_ready_at: current.test.print_ready_at ?? new Date().toISOString(), scheduled_at: scheduledAt.toISOString(), duration_minutes: minutes, status: "assigned" })
@@ -200,4 +202,57 @@ export async function deleteTest(ctx: ParentContext, childId: string, testId: st
   await ownChild(ctx, childId);
   const { error } = await ctx.supabase.from("subjective_tests").delete().eq("id", testId).eq("child_id", childId);
   if (error) throw new Error(error.message);
+}
+
+/** The child's attempt: photos, what the AI read, marks and feedback (parent's own client, so RLS applies). */
+export async function getAttempt(ctx: ParentContext, testId: string, questions: { id: string; position: number }[]) {
+  const { data: s } = await ctx.supabase
+    .from("subjective_submissions")
+    .select("id, status, stage, started_at, time_up_at, uploaded_at, photo_paths, total_marks_awarded, overall_feedback, graded_by")
+    .eq("test_id", testId)
+    .maybeSingle();
+  if (!s?.started_at) return null;
+  const [{ data: answers }, { data: signed }] = await Promise.all([
+    ctx.supabase.from("subjective_answers").select("question_id, answer_text, marks_awarded, feedback, ai_feedback").eq("submission_id", s.id),
+    s.photo_paths.length ? ctx.supabase.storage.from("family-files").createSignedUrls(s.photo_paths, 3600) : Promise.resolve({ data: [] as { signedUrl: string }[] }),
+  ]);
+  const byQuestion = new Map((answers ?? []).map((a) => [a.question_id, a]));
+  const late = Boolean(s.uploaded_at && s.time_up_at && new Date(s.uploaded_at).getTime() > new Date(s.time_up_at).getTime() + UPLOAD_MINUTES * 60_000);
+  return {
+    id: s.id,
+    stage: s.stage,
+    startedAt: s.started_at,
+    uploadedAt: s.uploaded_at,
+    late,
+    total: s.total_marks_awarded === null ? null : Number(s.total_marks_awarded),
+    overall: s.overall_feedback,
+    gradedBy: s.graded_by,
+    photos: (signed ?? []).map((x) => x.signedUrl).filter((url): url is string => Boolean(url)),
+    answers: questions.map((q) => {
+      const a = byQuestion.get(q.id);
+      const checked = ((a?.ai_feedback as { checkedWords?: { read: string; child: string | null }[] } | null)?.checkedWords ?? []).filter((w) => w.child && w.child !== w.read);
+      return { questionId: q.id, position: q.position, answer: a?.answer_text ?? null, marks: a?.marks_awarded === null || a?.marks_awarded === undefined ? null : Number(a.marks_awarded), feedback: a?.feedback ?? null, checked };
+    }),
+  };
+}
+
+/** The parent changes the marks for one answer (e.g. the AI misread it); the total follows. */
+export async function adjustMarks(ctx: ParentContext, childId: string, testId: string, questionId: string, marks: number) {
+  await ownChild(ctx, childId);
+  const [{ data: question }, { data: submission }] = await Promise.all([
+    ctx.supabase.from("subjective_questions").select("id, max_marks").eq("id", questionId).eq("test_id", testId).eq("child_id", childId).maybeSingle(),
+    ctx.supabase.from("subjective_submissions").select("id, stage").eq("test_id", testId).eq("child_id", childId).maybeSingle(),
+  ]);
+  if (!question || !submission) throw new TestError("Answer not found.");
+  if (submission.stage !== "marked") throw new TestError("The paper hasn't been marked yet.");
+  const value = Math.round(marks * 2) / 2;
+  if (!(value >= 0 && value <= Number(question.max_marks))) throw new TestError(`Marks must be between 0 and ${Number(question.max_marks)}.`);
+  const { error } = await ctx.supabase
+    .from("subjective_answers")
+    .upsert({ submission_id: submission.id, question_id: question.id, child_id: childId, marks_awarded: value }, { onConflict: "submission_id,question_id" });
+  if (error) throw new Error(`Could not save the marks: ${error.message}`);
+  const { data: all } = await ctx.supabase.from("subjective_answers").select("marks_awarded").eq("submission_id", submission.id);
+  const total = (all ?? []).reduce((n, a) => n + Number(a.marks_awarded ?? 0), 0);
+  const { error: totalError } = await ctx.supabase.from("subjective_submissions").update({ total_marks_awarded: total, graded_by: "parent" }).eq("id", submission.id);
+  if (totalError) throw new Error(`Could not update the total: ${totalError.message}`);
 }

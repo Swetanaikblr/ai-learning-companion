@@ -68,3 +68,34 @@ export function playApplause(seconds = 2.2) {
     osc.stop(start + 0.65);
   });
 }
+
+/** An alarm-clock "beep-beep-beep-beep" for a few seconds. Returns a function that stops it. */
+export function playAlarm(seconds = 6) {
+  const ctx = audio();
+  if (!ctx) return () => {};
+  const master = ctx.createGain();
+  master.gain.value = 0.22;
+  master.connect(ctx.destination);
+  const start = ctx.currentTime;
+  for (let t = 0; t < seconds; t += 1) {
+    for (let b = 0; b < 4; b++) {
+      const at = start + t + b * 0.12;
+      const osc = ctx.createOscillator();
+      const amp = ctx.createGain();
+      osc.type = "square";
+      osc.frequency.value = 1180;
+      amp.gain.setValueAtTime(0, at);
+      amp.gain.linearRampToValueAtTime(0.5, at + 0.005);
+      amp.gain.setValueAtTime(0.5, at + 0.07);
+      amp.gain.linearRampToValueAtTime(0, at + 0.08);
+      osc.connect(amp).connect(master);
+      osc.start(at);
+      osc.stop(at + 0.09);
+    }
+  }
+  return () => {
+    master.gain.cancelScheduledValues(ctx.currentTime);
+    master.gain.setValueAtTime(0, ctx.currentTime);
+    master.disconnect();
+  };
+}

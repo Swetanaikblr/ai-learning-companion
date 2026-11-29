@@ -559,4 +559,49 @@ describe("child onboarding and PIN access", () => {
     });
     await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.subjective_tests where id = $1", [t]), 0));
   });
+
+  test("testing buddy exam: the server records the attempt and marks; the parent can correct marks, another family cannot", async () => {
+    const t = "9b000000-0000-4000-8000-000000000001";
+    const q = "9b100000-0000-4000-8000-000000000001";
+    const sub = "9b200000-0000-4000-8000-000000000001";
+    await asUser(db, null, async () => {
+      await db.query(
+        `insert into public.subjective_submissions (id, test_id, child_id, started_at, time_up_at, stage)
+         values ($1, $2, $3, now() - interval '50 minutes', now() - interval '5 minutes', 'writing')`,
+        [sub, t, AARAV],
+      );
+      await rejects(db.query("update public.subjective_submissions set stage = 'done' where id = $1", [sub]), /stage_check/);
+      await rejects(db.query("update public.subjective_submissions set time_up_at = started_at - interval '1 minute' where id = $1", [sub]), /time_order/);
+      await db.query(
+        `update public.subjective_submissions set stage = 'checking', status = 'under_review', uploaded_at = now(), photo_paths = '{a/b/p1.jpg}',
+           reading = '[{"position": 1, "text": "Water drop by {{drop}}", "unclear": [{"id": "1-0", "word": "drop", "options": ["drop", "drip"], "context": "Water drop by ____", "chosen": null}]}]'
+         where id = $1`,
+        [sub],
+      );
+      await db.query("insert into public.subjective_answers (submission_id, question_id, child_id, answer_text, marks_awarded, feedback) values ($1, $2, $3, 'Water drop by drop', 3, 'Good')", [sub, q, AARAV]);
+      await db.query("update public.subjective_submissions set stage = 'marked', status = 'graded', total_marks_awarded = 3, graded_by = 'ai' where id = $1", [sub]);
+      const [row] = await rows("select stage, graded_at is not null as graded from public.subjective_submissions where id = $1", [sub]);
+      assert.deepEqual(row, { stage: "marked", graded: true });
+    }, { role: "service_role" });
+    await asUser(db, CHILD_A_USER, async () => {
+      await db.query("update public.subjective_answers set marks_awarded = 5 where submission_id = $1", [sub]).catch(() => null);
+      const [a] = await rows("select marks_awarded from public.subjective_answers where submission_id = $1", [sub]);
+      assert.equal(Number(a.marks_awarded), 3, "a child cannot raise their own marks");
+    });
+    await asUser(db, PARENT_A, async () => {
+      await db.query("update public.subjective_answers set marks_awarded = 4.5 where submission_id = $1 and question_id = $2", [sub, q]);
+      await db.query("update public.subjective_submissions set total_marks_awarded = 4.5, graded_by = 'parent' where id = $1", [sub]);
+      await rejects(db.query("update public.subjective_answers set marks_awarded = 6 where submission_id = $1", [sub]), /exceed/);
+      const [s2] = await rows("select total_marks_awarded, graded_by from public.subjective_submissions where id = $1", [sub]);
+      assert.deepEqual({ total: Number(s2.total_marks_awarded), by: s2.graded_by }, { total: 4.5, by: "parent" });
+    });
+    await asUser(db, PARENT_B, async () => {
+      assert.equal(await count("select * from public.subjective_submissions where id = $1", [sub]), 0);
+      await db.query("update public.subjective_answers set marks_awarded = 0 where submission_id = $1", [sub]);
+    });
+    await asUser(db, PARENT_A, async () => {
+      const [a] = await rows("select marks_awarded from public.subjective_answers where submission_id = $1", [sub]);
+      assert.equal(Number(a.marks_awarded), 4.5, "another family's update changed nothing");
+    });
+  });
 });
