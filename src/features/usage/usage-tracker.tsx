@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-export type UsageModule = "home" | "chat" | "study" | "quiz" | "watch" | "move" | "test" | "draw";
+export type UsageModule = "home" | "chat" | "study" | "quiz" | "watch" | "move" | "test" | "draw" | "practice";
 export interface UsageDetail {
   chapterId?: string;
   chapter?: string;

@@ -49,10 +49,11 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
     .maybeSingle();
   if (!child) return <NotFound />;
 
-  const [{ summary: s, companionName }, report, { data: drawingRows }] = await Promise.all([
+  const [{ summary: s, companionName }, report, { data: drawingRows }, { data: practice }] = await Promise.all([
     loadProgress(ctx, child.id, days),
     getChildChatReport(ctx.supabase, child.id),
     ctx.supabase.from("media_assets").select("id, title, storage_path, updated_at").eq("child_id", child.id).eq("kind", "drawing").order("updated_at", { ascending: false }).limit(8),
+    ctx.supabase.from("practice_attempts").select("id, title, asked, correct, partly, answers, created_at").eq("child_id", child.id).gt("asked", 0).order("created_at", { ascending: false }).limit(5),
   ]);
   const { data: drawingUrls } = drawingRows?.length ? await ctx.supabase.storage.from("family-files").createSignedUrls(drawingRows.map((d) => d.storage_path), 3600) : { data: [] };
   const drawings = (drawingRows ?? []).map((d, i) => ({ id: d.id, title: d.title ?? "Drawing", url: drawingUrls?.[i]?.signedUrl ?? "", updatedAt: d.updated_at })).filter((d) => d.url);
@@ -236,6 +237,41 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
           </CardContent>
         </Card>
       </div>
+
+      {practice?.length ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Oral practice from notes</CardTitle>
+            <CardDescription>{companionName} asked questions from your study materials; {name} answered aloud and was checked against the notes.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 p-5">
+            {practice.map((p) => {
+              const answers = (p.answers ?? []) as { q: string; expected: string; answer: string; verdict: string; feedback: string }[];
+              return (
+                <details key={p.id} className="rounded-lg border border-border p-3 text-sm">
+                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{p.title}</span>
+                    <span className="text-muted-foreground">
+                      {p.correct}/{p.asked} right{p.partly ? `, ${p.partly} almost` : ""} · {new Date(p.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: ctx.family.timezone || "Asia/Kolkata" })}
+                    </span>
+                  </summary>
+                  <ol className="mt-3 flex flex-col gap-2">
+                    {answers.map((a, i) => (
+                      <li key={i} className="rounded-md bg-muted/50 p-2">
+                        <p className="font-medium">
+                          {a.verdict === "correct" ? "✅" : a.verdict === "partly" ? "🟡" : "❌"} {a.q}
+                        </p>
+                        <p className="text-muted-foreground">Said: {a.answer || "(no answer)"}</p>
+                        <p className="text-muted-foreground">Notes: {a.expected}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              );
+            })}
+          </CardContent>
+        </Card>
+      ) : null}
 
       {drawings.length ? (
         <Card>

@@ -661,6 +661,7 @@ export type Database = {
       }
       family_documents: {
         Row: {
+          qa: Json | null
           collection: string | null
           file_paths: string[]
           note: string | null
@@ -685,6 +686,7 @@ export type Database = {
           uploaded_by: string | null
         }
         Insert: {
+          qa?: Json | null
           collection?: string | null
           file_paths?: string[]
           note?: string | null
@@ -709,6 +711,7 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          qa?: Json | null
           collection?: string | null
           file_paths?: string[]
           note?: string | null
@@ -1063,6 +1066,42 @@ export type Database = {
           granted_at?: string
           note?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      practice_attempts: {
+        Row: {
+          answers: Json
+          asked: number
+          child_id: string
+          correct: number
+          created_at: string
+          document_ids: string[]
+          id: string
+          partly: number
+          title: string
+        }
+        Insert: {
+          answers?: Json
+          asked?: number
+          child_id: string
+          correct?: number
+          created_at?: string
+          document_ids?: string[]
+          id?: string
+          partly?: number
+          title: string
+        }
+        Update: {
+          answers?: Json
+          asked?: number
+          child_id?: string
+          correct?: number
+          created_at?: string
+          document_ids?: string[]
+          id?: string
+          partly?: number
+          title?: string
         }
         Relationships: []
       }

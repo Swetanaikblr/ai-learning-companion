@@ -10,6 +10,7 @@ export const MODULE_LABELS: Record<string, string> = {
   move: "Move breaks",
   test: "Tests",
   draw: "Drawing",
+  practice: "Oral practice",
 };
 
 export interface UsageRow {

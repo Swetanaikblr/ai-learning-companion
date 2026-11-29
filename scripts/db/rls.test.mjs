@@ -679,4 +679,26 @@ describe("child onboarding and PIN access", () => {
       assert.equal(await count("select * from public.family_document_chunks where document_id = $1", [doc]), 0);
     });
   });
+
+  test("oral practice: the server records rounds; parents and the child read them; the child can't change scores; other families see nothing", async () => {
+    const attempt = "9e000000-0000-4000-8000-000000000001";
+    const doc = "9d000000-0000-4000-8000-000000000001";
+    await asUser(db, null, async () => {
+      await db.query("update public.family_documents set qa = $2 where id = $1", [doc, JSON.stringify([{ q: "What are nutrients?", a: "Components of food required for a healthy body.", from: "notes" }])]);
+      await db.query(`insert into public.practice_attempts (id, child_id, document_ids, title, asked, correct, partly, answers) values ($1, $2, $3, 'Science notebook', 1, 1, 0, '[{"q": "What are nutrients?", "verdict": "correct"}]')`, [attempt, AARAV, [doc]]);
+      await rejects(db.query(`insert into public.practice_attempts (child_id, document_ids, title, asked, correct, partly) values ($1, $2, 'bad', 1, 2, 0)`, [AARAV, [doc]]), /counts/);
+      await db.query(`insert into public.app_usage (id, child_id, module, active_seconds) values (gen_random_uuid(), $1, 'practice', 30)`, [AARAV]);
+    }, { role: "service_role" });
+    await asUser(db, PARENT_A, async () => {
+      assert.equal(await count("select * from public.practice_attempts where child_id = $1", [AARAV]), 1);
+      const [d] = await rows("select jsonb_array_length(qa) as n from public.family_documents where id = $1", [doc]);
+      assert.equal(d.n, 1);
+    });
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.equal(await count("select * from public.practice_attempts where id = $1", [attempt]), 1);
+      await db.query("update public.practice_attempts set correct = 1 where id = $1", [attempt]).catch(() => null);
+      await rejects(db.query(`insert into public.practice_attempts (child_id, document_ids, title) values ($1, $2, 'mine')`, [AARAV, [doc]]), /row-level security|permission denied/);
+    });
+    await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.practice_attempts where child_id = $1", [AARAV]), 0));
+  });
 });

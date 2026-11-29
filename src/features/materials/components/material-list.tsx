@@ -42,6 +42,13 @@ export function MaterialList({ childId, items }: { childId: string; items: Mater
                       {[kindLabel(m.kind), m.subject, m.chapter, m.pages ? `${m.pages} page${m.pages === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
                     </p>
                     {m.note ? <p className="mt-0.5 text-xs italic text-muted-foreground">{m.note}</p> : null}
+                    {m.questions || m.lastPractice ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {m.questions ? `🎤 ${m.questions} practice question${m.questions === 1 ? "" : "s"}` : ""}
+                        {m.questions && m.lastPractice ? " · " : ""}
+                        {m.lastPractice ? `Last practice: ${m.lastPractice.correct}/${m.lastPractice.asked} right${m.lastPractice.partly ? `, ${m.lastPractice.partly} almost` : ""} (${new Date(m.lastPractice.at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })})` : ""}
+                      </p>
+                    ) : null}
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                       {m.files.length ? (
                         m.status === "ready" ? (

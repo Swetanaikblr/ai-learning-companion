@@ -2,7 +2,9 @@ import "server-only";
 import { listStudyChapters } from "@/features/study/server";
 import type { ParentContext } from "@/lib/auth/parent";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { Database } from "@/types/database";
+import type { Database, Json } from "@/types/database";
+import { PRACTICE_KINDS } from "./practice";
+import { extractQa } from "./practice-server";
 import { ReadError, readMaterial } from "./read";
 import { MATERIAL_KINDS, MATERIAL_TYPES, MAX_MATERIAL_BYTES, MAX_MATERIAL_FILES, chunkText, type MaterialKind } from "./text";
 
@@ -121,7 +123,10 @@ async function readAndStore(ctx: ParentContext, child: ChildRow, documentId: str
     await admin.from("family_document_chunks").delete().eq("document_id", documentId).eq("family_id", child.family_id);
     const { error } = await admin.from("family_document_chunks").insert(chunks.map((content, i) => ({ document_id: documentId, family_id: child.family_id, chunk_index: i, content, token_count: Math.ceil(content.length / 4) })));
     if (error) throw new Error(error.message);
-    await ctx.supabase.from("family_documents").update({ status: "ready", page_count: pages, error_message: null }).eq("id", documentId);
+    // Questions and answers for oral practice (best effort; worked out later if this fails).
+    const { data: doc } = await ctx.supabase.from("family_documents").select("document_type").eq("id", documentId).maybeSingle();
+    const qa = doc && PRACTICE_KINDS.includes(doc.document_type) ? await extractQa(text, child.grade_id).catch(() => null) : null;
+    await ctx.supabase.from("family_documents").update({ status: "ready", page_count: pages, error_message: null, ...(qa ? { qa: qa as unknown as Json } : {}) }).eq("id", documentId);
   } catch (e) {
     const message = e instanceof ReadError ? e.message : "The text couldn't be read. Try again, or upload a clearer file.";
     if (!(e instanceof ReadError)) console.error("[materials] read failed", e);
@@ -161,13 +166,16 @@ export interface MaterialItem {
   error: string | null;
   pages: number | null;
   createdAt: string;
+  /** Questions found for oral practice (null: not worked out yet). */
+  questions: number | null;
+  lastPractice: { correct: number; partly: number; asked: number; at: string } | null;
 }
 
 export async function listMaterials(ctx: ParentContext, childId: string): Promise<MaterialItem[]> {
   const child = await ownChild(ctx, childId);
   const { data } = await ctx.supabase
     .from("family_documents")
-    .select("id, title, document_type, subject_id, chapter_id, collection, note, source_url, file_paths, status, error_message, page_count, created_at")
+    .select("id, title, document_type, subject_id, chapter_id, collection, note, source_url, file_paths, status, error_message, page_count, created_at, qa")
     .eq("child_id", child.id)
     .order("created_at", { ascending: false })
     .limit(200);
@@ -181,6 +189,11 @@ export async function listMaterials(ctx: ParentContext, childId: string): Promis
     chapterIds.length ? ctx.supabase.schema("academic").from("chapters").select("id, chapter_number, title").in("id", chapterIds) : Promise.resolve({ data: [] as { id: string; chapter_number: number; title: string }[] }),
   ]);
   const urlOf = new Map(allPaths.map((p, i) => [p, signed?.[i]?.signedUrl ?? ""]));
+  const { data: practice } = await ctx.supabase.from("practice_attempts").select("document_ids, asked, correct, partly, created_at").eq("child_id", child.id).gt("asked", 0).order("created_at", { ascending: false }).limit(100);
+  const lastPracticeOf = (id: string) => {
+    const p = (practice ?? []).find((x) => x.document_ids.includes(id));
+    return p ? { correct: p.correct, partly: p.partly, asked: p.asked, at: p.created_at } : null;
+  };
   const subjectOf = new Map((subjects ?? []).map((s) => [s.id, s.name]));
   const chapterOf = new Map((chapters ?? []).map((c) => [c.id, `Ch ${c.chapter_number}: ${c.title}`]));
   return docs.map((d) => ({
@@ -197,6 +210,8 @@ export async function listMaterials(ctx: ParentContext, childId: string): Promis
     error: d.error_message,
     pages: d.page_count,
     createdAt: d.created_at,
+    questions: Array.isArray(d.qa) ? d.qa.length : null,
+    lastPractice: lastPracticeOf(d.id),
   }));
 }
 
