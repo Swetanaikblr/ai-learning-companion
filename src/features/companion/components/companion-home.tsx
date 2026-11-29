@@ -7,7 +7,8 @@ import { exitKidsMode, renameCompanion, setCompanionVoice, switchProfile } from 
 import type { TutorEvent } from "@/features/tutor/prompt";
 import { cn } from "@/lib/utils/cn";
 import { cleanForSpeech, isValidCompanionName } from "../script";
-import { chooseVoice, isRecommendedVoice, listen, listeningSupported, loadVoices, primeSpeech, rankVoices, speak, speechSupported, stopSpeaking, voicesForGender, type VoiceOption } from "../voice";
+import { cloudVoiceOf } from "../cloud-voices";
+import { chooseVoice, isRecommendedVoice, listen, listeningSupported, loadVoices, primeSpeech, rankVoices, savedVoiceName, speak, speechSupported, stopSpeaking, voicesForGender, type VoiceOption } from "../voice";
 
 type Status = "idle" | "speaking" | "listening" | "thinking" | "blocked";
 type Mode = "companion" | "study";
@@ -280,7 +281,7 @@ export function CompanionHome(props: CompanionHomeProps) {
   const pickVoice = (v: VoiceOption) => {
     setVoiceName(v.name);
     setVoicePicker(false);
-    void setCompanionVoice(v.name);
+    void setCompanionVoice(savedVoiceName(v));
     speak(`Hi ${childName}! This is my new voice.`, { voiceName: v.name, lang });
   };
   const saveName = async (value: string) => {
@@ -299,7 +300,7 @@ export function CompanionHome(props: CompanionHomeProps) {
   const statusLabel =
     status === "speaking" ? `${name} is talking…` : status === "listening" ? "Listening…" : status === "thinking" ? "Thinking…" : status === "blocked" ? "Tap to hear me" : live ? "Your turn" : "Ready to chat";
   const animating = status === "speaking" || status === "listening";
-  const voiceLabel = voiceName ? voiceName.replace(/^(Microsoft|Google)\s+/, "").replace(/\s*\(.*\)$/, "").split(" - ")[0] : "Default";
+  const voiceLabel = cloudVoiceOf(voiceName) ? cloudVoiceOf(voiceName)!.name : voiceName ? voiceName.replace(/^(Microsoft|Google)\s+/, "").replace(/\s*\(.*\)$/, "").split(" - ")[0] : "Default";
 
   return (
     // Any tap unlocks the voice for replies that arrive later (Safari needs a tap first).
@@ -404,7 +405,7 @@ export function CompanionHome(props: CompanionHomeProps) {
               {voicePicker ? (
                 <div className="absolute right-0 top-10 z-30 max-h-72 w-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
                   <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Pick {name}&apos;s voice</p>
-                  <p className="px-2 pb-2 text-[11px] leading-snug text-slate-500">⭐ = lively, natural voices. Edge&apos;s &ldquo;Natural&rdquo; voices sound most like a real friend.</p>
+                  <p className="px-2 pb-2 text-[11px] leading-snug text-slate-500">✨ = natural AI voices that sound like a real friend. ⭐ = the best voices on this device.</p>
                   {voices.length ? (
                     voices.map((v) => (
                       <button
@@ -414,10 +415,10 @@ export function CompanionHome(props: CompanionHomeProps) {
                         className={cn("flex w-full items-center justify-between rounded-xl px-2 py-1.5 text-left text-sm hover:bg-indigo-50", v.name === voiceName && "bg-indigo-50 font-semibold text-indigo-700")}
                       >
                         <span className="truncate">
-                          {isRecommendedVoice(v) ? "⭐ " : ""}
-                          {v.name}
+                          {v.cloud ? "✨ " : isRecommendedVoice(v) ? "⭐ " : ""}
+                          {v.label ?? v.name}
                         </span>
-                        <span className="ml-2 shrink-0 text-[10px] text-slate-400">{v.lang}</span>
+                        <span className="ml-2 shrink-0 text-[10px] text-slate-400">{v.cloud ? "Natural" : v.lang}</span>
                       </button>
                     ))
                   ) : (

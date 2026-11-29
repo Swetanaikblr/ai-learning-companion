@@ -223,7 +223,7 @@ function InterestsTab({ id, name, initial, greeting, prefs }: { id: string; name
               </button>
             ))}
           </div>
-          <p className="mt-1.5 text-xs text-muted-foreground">{name} can choose among the {voiceGender} voices on their device.</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">{name} gets a natural AI voice ({voiceGender}) and can pick another in Kids mode.</p>
         </fieldset>
       </div>
       <SaveBar

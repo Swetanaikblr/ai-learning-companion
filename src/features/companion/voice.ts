@@ -1,5 +1,7 @@
 "use client";
 
+import { CLOUD_PREFIX, CLOUD_VOICES, cloudVoiceOf, isCloudVoice } from "./cloud-voices";
+
 // Free voice in the browser: speech synthesis (talking) and speech recognition
 // (listening). No API key or server is involved. Listening works in Chrome,
 // Edge and Safari; where it is missing the child types instead.
@@ -8,6 +10,10 @@ export interface VoiceOption {
   name: string;
   lang: string;
   local: boolean;
+  /** Natural AI voice (Gemini), spoken through the server. */
+  cloud?: boolean;
+  gender?: VoiceGender;
+  label?: string;
 }
 
 export function speechSupported() {
@@ -63,8 +69,9 @@ export function voiceGender(name: string): VoiceGender | null {
 /** Voices of the parent's chosen gender, plus unlabelled ones only if none match. */
 export function voicesForGender(voices: VoiceOption[], gender?: VoiceGender | null) {
   if (!gender) return voices;
-  const matching = voices.filter((v) => voiceGender(v.name) === gender);
-  return matching.length ? matching : voices.filter((v) => voiceGender(v.name) === null);
+  const genderOf = (v: VoiceOption) => v.gender ?? voiceGender(v.name);
+  const matching = voices.filter((v) => genderOf(v) === gender);
+  return matching.length ? matching : voices.filter((v) => genderOf(v) === null);
 }
 
 /** The most natural of the common voices on each platform. */
@@ -74,16 +81,33 @@ const FAVOURITE = /google us english|samantha|aria|jenny|neerja/i;
 export function rankVoices(voices: VoiceOption[], language = "en") {
   const local = (v: VoiceOption) => (language === "hi" ? /^hi/i.test(v.lang) : /^en[-_]IN/i.test(v.lang));
   const score = (v: VoiceOption) =>
+    // Natural AI voices first, in their listed order.
+    (v.cloud ? 100 - CLOUD_VOICES.findIndex((c) => CLOUD_PREFIX + c.name === v.name) * 0.1 : 0) +
     (NATURAL.test(v.name) ? 8 : 0) + (LIVELY.test(v.name) ? 4 : 0) + (FAVOURITE.test(v.name) ? 2 : 0) + (local(v) ? (language === "hi" ? 20 : 2) : 0) + (/^en[-_](US|GB|AU)/i.test(v.lang) ? 1 : 0) - (/rishi/i.test(v.name) ? 3 : 0);
   return [...voices].sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
 }
 
 export function isRecommendedVoice(v: VoiceOption) {
-  return NATURAL.test(v.name) || LIVELY.test(v.name);
+  return Boolean(v.cloud) || NATURAL.test(v.name) || LIVELY.test(v.name);
+}
+
+let cloudList: Promise<VoiceOption[]> | null = null;
+/** The natural AI voices, if the server has them switched on (asked once per page load). */
+function cloudVoices(): Promise<VoiceOption[]> {
+  cloudList ??= fetch("/api/kids/speech")
+    .then((r) => (r.ok ? (r.json() as Promise<{ enabled: boolean }>) : { enabled: false }))
+    .then((d) => (d.enabled ? CLOUD_VOICES.map((v) => ({ name: CLOUD_PREFIX + v.name, lang: "en-IN", local: false, cloud: true, gender: v.gender, label: v.label })) : []))
+    .catch(() => []);
+  return cloudList;
 }
 
 /** Voices load asynchronously in some browsers; resolves once they are available (or after 1.5 s). */
-export function loadVoices(): Promise<VoiceOption[]> {
+export async function loadVoices(): Promise<VoiceOption[]> {
+  const [cloud, browser] = await Promise.all([cloudVoices(), browserVoices()]);
+  return [...cloud, ...browser];
+}
+
+function browserVoices(): Promise<VoiceOption[]> {
   if (!speechSupported()) return Promise.resolve([]);
   const read = () =>
     window.speechSynthesis
@@ -100,10 +124,17 @@ export function loadVoices(): Promise<VoiceOption[]> {
 }
 
 /** The saved voice (if it fits the parent's chosen gender), else the liveliest, most natural one of that gender. */
+/** How a picked voice is saved: natural voices as "gemini:<Name>", device voices as "browser:<name>". */
+export const savedVoiceName = (v: VoiceOption) => (v.cloud ? v.name : `${BROWSER_PREFIX}${v.name}`);
+const BROWSER_PREFIX = "browser:";
+
 export function chooseVoice(voices: VoiceOption[], preferred?: string | null, language = "en", gender?: VoiceGender | null) {
   const allowed = voicesForGender(voices, gender);
-  if (preferred) {
-    const match = allowed.find((v) => v.name === preferred);
+  // A device voice saved before natural voices existed (no "browser:" prefix) gives way to a natural voice.
+  const legacy = Boolean(preferred) && !preferred!.startsWith(BROWSER_PREFIX) && !isCloudVoice(preferred);
+  const wanted = preferred?.startsWith(BROWSER_PREFIX) ? preferred.slice(BROWSER_PREFIX.length) : preferred;
+  if (wanted && !(legacy && allowed.some((v) => v.cloud))) {
+    const match = allowed.find((v) => v.name === wanted);
     if (match) return match;
   }
   return rankVoices(allowed, language)[0] ?? rankVoices(voices, language)[0] ?? null;
@@ -153,6 +184,7 @@ const live = new Set<SpeechSynthesisUtterance>();
  * speech that starts from a tap, so call this inside click handlers.
  */
 export function primeSpeech() {
+  unlockAudio();
   if (!speechSupported()) return;
   const synth = window.speechSynthesis;
   if (synth.paused) synth.resume();
@@ -171,6 +203,17 @@ export function primeSpeech() {
  * function that stops it.
  */
 export function speak(text: string, options: SpeakOptions = {}) {
+  stopCloud();
+  if (isCloudVoice(options.voiceName) && cloudAvailable() && audioSupported() && text.trim()) {
+    // Silence any browser voice still talking.
+    speakGeneration++;
+    if (speechSupported()) window.speechSynthesis.cancel();
+    return speakCloud(text, options);
+  }
+  return speakBrowser(isCloudVoice(options.voiceName) ? { ...options, voiceName: browserStandIn(options.voiceName) } : options, text);
+}
+
+function speakBrowser(options: SpeakOptions, text: string) {
   if (!speechSupported() || !text.trim()) {
     options.onEnd?.();
     return () => {};
@@ -268,7 +311,157 @@ export function speak(text: string, options: SpeakOptions = {}) {
 
 export function stopSpeaking() {
   speakGeneration++;
+  stopCloud();
   if (speechSupported()) window.speechSynthesis.cancel();
+}
+
+// ------------------------------------------------------------ natural AI voice
+
+let audioContext: AudioContext | null = null;
+/** While the server can't give us the natural voice, use the browser voice: for good (not set up, signed out) or for a minute (rate limit). */
+let cloudDownUntil = 0;
+const cloudAvailable = () => Date.now() >= cloudDownUntil;
+let stopCloud: () => void = () => {};
+/** Recently spoken clips, so repeated lines (greetings, "Got it!") play instantly. */
+const clipCache = new Map<string, ArrayBuffer>();
+
+function audioSupported() {
+  return typeof window !== "undefined" && Boolean(window.AudioContext ?? (window as unknown as { webkitAudioContext?: unknown }).webkitAudioContext);
+}
+function audio() {
+  if (!audioContext) {
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    audioContext = new Ctor();
+  }
+  return audioContext;
+}
+/** Inside a tap: wake the audio output so replies that arrive later can play (Safari/iOS). */
+function unlockAudio() {
+  if (!audioSupported()) return;
+  const ctx = audio();
+  if (ctx.state === "suspended") void ctx.resume();
+  const silent = ctx.createBufferSource();
+  silent.buffer = ctx.createBuffer(1, 1, 22050);
+  silent.connect(ctx.destination);
+  silent.start();
+}
+
+/** A browser voice of the same gender, for when the natural voice isn't available. */
+function browserStandIn(cloudName: string | null | undefined) {
+  if (!speechSupported()) return null;
+  const gender = cloudVoiceOf(cloudName)?.gender ?? null;
+  const voices = window.speechSynthesis
+    .getVoices()
+    .filter((v) => /^(en|hi)(-|_|$)/i.test(v.lang) && !UNSUITABLE.test(v.name))
+    .map((v) => ({ name: v.name, lang: v.lang, local: v.localService }));
+  return chooseVoice(voices, null, "en", gender)?.name ?? null;
+}
+
+/** Sentences grouped into as few pieces as possible (the free tier allows only a few requests a minute). */
+export function cloudPieces(text: string, maxChars = 580) {
+  const pieces: string[] = [];
+  for (const sentence of speechChunks(text)) {
+    const last = pieces.at(-1);
+    if (last && last.length + sentence.length + 1 <= maxChars) pieces[pieces.length - 1] = `${last} ${sentence}`;
+    else pieces.push(sentence.slice(0, maxChars));
+  }
+  return pieces;
+}
+
+function speakCloud(text: string, options: SpeakOptions) {
+  const voice = cloudVoiceOf(options.voiceName)!.name;
+  const pieces = cloudPieces(text);
+  const controller = new AbortController();
+  const ctx = audio();
+  let source: AudioBufferSourceNode | null = null;
+  let stopped = false;
+  let started = false;
+  let fellBack: (() => void) | null = null;
+  const clips: Promise<AudioBuffer>[] = [];
+
+  const fetchClip = async (piece: string) => {
+    const key = `${voice}|${piece}`;
+    let bytes = clipCache.get(key);
+    if (!bytes) {
+      const res = await fetch("/api/kids/speech", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: piece, voice }), signal: controller.signal });
+      if (!res.ok) {
+        // Not set up, signed out or out of quota: stop asking for this page load.
+        if (res.status === 429) cloudDownUntil = Date.now() + 60_000;
+        else if ([401, 404, 503].includes(res.status)) cloudDownUntil = Number.POSITIVE_INFINITY;
+        throw new Error(`speech ${res.status}`);
+      }
+      bytes = await res.arrayBuffer();
+      clipCache.set(key, bytes.slice(0));
+      if (clipCache.size > 40) clipCache.delete(clipCache.keys().next().value!);
+    }
+    // decodeAudioData detaches the buffer it is given, so decode a copy.
+    return ctx.decodeAudioData(bytes.slice(0));
+  };
+  const clip = (i: number) => (clips[i] ??= fetchClip(pieces[i]));
+
+  const finish = () => {
+    if (stopped) return;
+    stopped = true;
+    options.onEnd?.();
+  };
+  const fallBack = (from: number) => {
+    // Say the rest in the browser voice so the child still hears every word.
+    if (stopped) return;
+    const rest = pieces.slice(from).join(" ");
+    stopped = true;
+    fellBack = speakBrowser({ ...options, voiceName: browserStandIn(options.voiceName), onStart: started ? undefined : options.onStart }, rest);
+  };
+
+  const play = async (i: number) => {
+    if (stopped) return;
+    if (i >= pieces.length) return finish();
+    let buffer: AudioBuffer;
+    try {
+      buffer = await clip(i);
+      if (i + 1 < pieces.length) void clip(i + 1).catch(() => {});
+    } catch {
+      if (!controller.signal.aborted) fallBack(i);
+      return;
+    }
+    if (stopped) return;
+    if (ctx.state === "suspended") {
+      await ctx.resume().catch(() => {});
+      if (ctx.state === "suspended") {
+        // The browser wants a tap before it plays sound.
+        stopped = true;
+        options.onError?.("not-allowed");
+        options.onEnd?.();
+        return;
+      }
+    }
+    source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.onended = () => {
+      source = null;
+      if (!stopped) setTimeout(() => void play(i + 1), 150);
+    };
+    source.start();
+    if (!started) {
+      started = true;
+      options.onStart?.();
+    }
+  };
+  void play(0);
+
+  const stop = () => {
+    if (!stopped) stopped = true;
+    controller.abort();
+    try {
+      source?.stop();
+    } catch {
+      // already stopped
+    }
+    source = null;
+    fellBack?.();
+  };
+  stopCloud = stop;
+  return stop;
 }
 
 export interface ListenOptions {

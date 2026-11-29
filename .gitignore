@@ -47,3 +47,4 @@ supabase/.branches
 
 # generated sample uploads (npm run content:samples)
 /content/samples/dist/
+/voice-samples/

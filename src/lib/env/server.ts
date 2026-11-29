@@ -17,6 +17,8 @@ const serverSchema = z.object({
   AI_PROVIDER: z.enum(["anthropic", "gemini", "groq", "ollama"]).optional(),
   GEMINI_API_KEY: z.string().min(1).optional(),
   GEMINI_MODEL: z.string().min(1).default("gemini-flash-lite-latest"),
+  /** Gemini text-to-speech model for the companion's natural voice (uses GEMINI_API_KEY). */
+  GEMINI_TTS_MODEL: z.string().min(1).default("gemini-3.8-flash-lite-tts"),
   GROQ_API_KEY: z.string().min(1).optional(),
   GROQ_MODEL: z.string().min(1).default("llama-3.3-70b-versatile"),
   OLLAMA_BASE_URL: z.url().optional(),
@@ -41,6 +43,7 @@ export function getServerEnv(): ServerEnv {
     AI_PROVIDER: process.env.AI_PROVIDER || undefined,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     GEMINI_MODEL: process.env.GEMINI_MODEL || undefined,
+    GEMINI_TTS_MODEL: process.env.GEMINI_TTS_MODEL || undefined,
     GROQ_API_KEY: process.env.GROQ_API_KEY || undefined,
     GROQ_MODEL: process.env.GROQ_MODEL || undefined,
     OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL || undefined,
