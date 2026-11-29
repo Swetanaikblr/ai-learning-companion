@@ -7,7 +7,7 @@ import { exitKidsMode, renameCompanion, setCompanionVoice, switchProfile } from 
 import type { TutorEvent } from "@/features/tutor/prompt";
 import { cn } from "@/lib/utils/cn";
 import { cleanForSpeech, isValidCompanionName } from "../script";
-import { chooseVoice, isRecommendedVoice, listen, listeningSupported, loadVoices, rankVoices, speak, speechSupported, stopSpeaking, voicesForGender, type VoiceOption } from "../voice";
+import { chooseVoice, isRecommendedVoice, listen, listeningSupported, loadVoices, primeSpeech, rankVoices, speak, speechSupported, stopSpeaking, voicesForGender, type VoiceOption } from "../voice";
 
 type Status = "idle" | "speaking" | "listening" | "thinking" | "blocked";
 type Mode = "companion" | "study";
@@ -93,16 +93,22 @@ export function CompanionHome(props: CompanionHomeProps) {
         after?.();
         return;
       }
+      // Don't listen while talking (and never hear ourselves).
+      stopListenRef.current();
+      let failed = false;
       speak(spoken, {
         voiceName,
         lang,
         onStart: () => setStatus("speaking"),
         onEnd: () => {
-          setStatus((s) => (s === "speaking" ? "idle" : s));
+          // If the browser wouldn't play the voice, wait on the "Tap to hear" button instead.
+          if (failed) return;
+          setStatus((s) => (s === "speaking" || s === "thinking" ? "idle" : s));
           after?.();
         },
-        onError: (error) => {
-          if (error === "not-allowed") setStatus("blocked");
+        onError: () => {
+          failed = true;
+          setStatus("blocked");
         },
       });
     },
@@ -296,7 +302,8 @@ export function CompanionHome(props: CompanionHomeProps) {
   const voiceLabel = voiceName ? voiceName.replace(/^(Microsoft|Google)\s+/, "").replace(/\s*\(.*\)$/, "").split(" - ")[0] : "Default";
 
   return (
-    <div className="flex min-h-screen flex-col">
+    // Any tap unlocks the voice for replies that arrive later (Safari needs a tap first).
+    <div className="flex min-h-screen flex-col" onPointerDownCapture={primeSpeech}>
       {/* Top bar */}
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
@@ -445,7 +452,15 @@ export function CompanionHome(props: CompanionHomeProps) {
             </p>
 
             {status === "blocked" ? (
-              <button type="button" onClick={() => say(lastLine)} className="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-6 py-3 font-semibold text-white shadow-md hover:bg-indigo-700">
+              <button
+                type="button"
+                onClick={() => {
+                  primeSpeech();
+                  say(lastLine, () => {
+                    if (liveRef.current) startListening();
+                  });
+                }}
+                className="inline-flex items-center gap-2 rounded-full bg-indigo-600 px-6 py-3 font-semibold text-white shadow-md hover:bg-indigo-700">
                 <Volume2 className="h-5 w-5" /> Tap to hear {name}
               </button>
             ) : live ? (

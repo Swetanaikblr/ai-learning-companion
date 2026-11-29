@@ -120,7 +120,6 @@ export interface SpeakOptions {
   onError?: (error: string) => void;
 }
 
-/** Speaks text, replacing anything still being said. Returns a function that stops it. */
 /** Splits text into sentences (keeping very short ones together) so speech can pause between them. */
 export function speechChunks(text: string) {
   const sentences = text
@@ -141,11 +140,35 @@ export function speechChunks(text: string) {
 
 /** Pause between sentences, like a friend taking a breath. */
 const SENTENCE_PAUSE_MS = 280;
+/** Chrome can drop an utterance spoken right after cancel(); wait this long first. */
+const AFTER_CANCEL_MS = 120;
+/** No sound after this long: try again once, then ask for a tap. */
+const START_TIMEOUT_MS = 2500;
 let speakGeneration = 0;
+// Chrome may garbage-collect an utterance mid-speech and never fire its events; keep references.
+const live = new Set<SpeechSynthesisUtterance>();
+
+/**
+ * Unlocks speech for later replies. Safari (and some Chrome setups) only allow
+ * speech that starts from a tap, so call this inside click handlers.
+ */
+export function primeSpeech() {
+  if (!speechSupported()) return;
+  const synth = window.speechSynthesis;
+  if (synth.paused) synth.resume();
+  if (synth.speaking || synth.pending) return;
+  const u = new SpeechSynthesisUtterance(" ");
+  u.volume = 0;
+  live.add(u);
+  u.onend = u.onerror = () => live.delete(u);
+  synth.speak(u);
+}
 
 /**
  * Speaks text sentence by sentence with short pauses, replacing anything still
- * being said. Returns a function that stops it.
+ * being said. Recovers when the browser's speech engine gets stuck; if it still
+ * can't start, reports "not-allowed" so the page can ask for a tap. Returns a
+ * function that stops it.
  */
 export function speak(text: string, options: SpeakOptions = {}) {
   if (!speechSupported() || !text.trim()) {
@@ -153,19 +176,35 @@ export function speak(text: string, options: SpeakOptions = {}) {
     return () => {};
   }
   const synth = window.speechSynthesis;
+  const busy = synth.speaking || synth.pending;
   synth.cancel();
   const generation = ++speakGeneration;
   const chunks = speechChunks(text);
   const voice = options.voiceName ? synth.getVoices().find((v) => v.name === options.voiceName) : undefined;
   let started = false;
-  let pause: ReturnType<typeof setTimeout> | undefined;
+  let finished = false;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const later = (fn: () => void, ms: number) => {
+    const t = setTimeout(() => {
+      timers.delete(t);
+      fn();
+    }, ms);
+    timers.add(t);
+  };
+  const current = () => generation === speakGeneration && !finished;
+  const finish = (error?: string) => {
+    if (finished) return;
+    finished = true;
+    timers.forEach(clearTimeout);
+    clearInterval(keepAlive);
+    if (error) options.onError?.(error);
+    options.onEnd?.();
+  };
 
-  const sayChunk = (i: number) => {
-    if (generation !== speakGeneration) return;
-    if (i >= chunks.length) {
-      options.onEnd?.();
-      return;
-    }
+  const sayChunk = (i: number, attempt = 0) => {
+    if (!current()) return;
+    if (i >= chunks.length) return finish();
+    if (synth.paused) synth.resume();
     const utterance = new SpeechSynthesisUtterance(chunks[i]);
     if (voice) {
       utterance.voice = voice;
@@ -176,36 +215,54 @@ export function speak(text: string, options: SpeakOptions = {}) {
     // Lively but unhurried: a touch brighter than default, at a natural speed.
     utterance.rate = options.rate ?? 1.02;
     utterance.pitch = options.pitch ?? 1.12;
+    let began = false;
+    live.add(utterance);
     utterance.onstart = () => {
+      began = true;
       if (!started) {
         started = true;
         options.onStart?.();
       }
     };
     utterance.onend = () => {
-      if (generation !== speakGeneration) return;
-      pause = setTimeout(() => sayChunk(i + 1), SENTENCE_PAUSE_MS);
+      live.delete(utterance);
+      if (!current()) return;
+      later(() => sayChunk(i + 1), SENTENCE_PAUSE_MS);
     };
     utterance.onerror = (event) => {
-      if (event.error === "interrupted" || event.error === "canceled") return;
-      options.onError?.(event.error);
-      options.onEnd?.();
+      live.delete(utterance);
+      if (!current() || event.error === "interrupted" || event.error === "canceled") return;
+      finish(event.error);
     };
     synth.speak(utterance);
+    // Watchdog: the engine sometimes accepts an utterance and never plays it.
+    later(() => {
+      if (began || !current()) return;
+      if (attempt === 0) {
+        synth.cancel();
+        later(() => sayChunk(i, 1), AFTER_CANCEL_MS);
+      } else {
+        synth.cancel();
+        finish("not-allowed");
+      }
+    }, START_TIMEOUT_MS);
   };
-  sayChunk(0);
 
-  // Chrome sometimes never starts without a prior tap and reports no error; treat that as blocked.
-  const watchdog = setTimeout(() => {
-    if (!started && !synth.speaking && generation === speakGeneration) options.onError?.("not-allowed");
-  }, 2500);
+  // Chrome pauses long speech after ~15 seconds; a gentle resume keeps it going.
+  const keepAlive = setInterval(() => {
+    if (current() && synth.speaking && !synth.paused) synth.resume();
+  }, 10_000);
+  if (busy) later(() => sayChunk(0), AFTER_CANCEL_MS);
+  else sayChunk(0);
+
   return () => {
-    clearTimeout(watchdog);
-    clearTimeout(pause);
     if (generation === speakGeneration) {
       speakGeneration++;
       synth.cancel();
     }
+    finished = true;
+    timers.forEach(clearTimeout);
+    clearInterval(keepAlive);
   };
 }
 
