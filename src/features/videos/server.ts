@@ -1,7 +1,7 @@
 import "server-only";
 import { getServerEnv } from "@/lib/env/server";
 import type { ParentContext } from "@/lib/auth/parent";
-import { decodeEntities, isoDurationSeconds, looksLikeLink, youtubeIdFrom, youtubeThumbnail, youtubeWatchUrl, type FoundVideo } from "./youtube";
+import { decodeEntities, isoDurationSeconds, looksLikeLink, searchQuery, youtubeIdFrom, youtubeThumbnail, youtubeWatchUrl, type FoundVideo } from "./youtube";
 
 /*
  * Parent video library. Everything uses the parent's own Supabase client, so
@@ -28,6 +28,8 @@ async function ownChild(ctx: ParentContext, childId: string) {
   return data;
 }
 
+const NOT_LESSONS = /#shorts|\bshorts\b|#edit|#reels?\b|#fyp|#viral|#trending|\b(orientation|batch|admission|enrol+(ment)?|discount|offer|launch(ing)?|webinar|counsell?ing)\b/i;
+
 export const isYouTubeSearchConfigured = () => Boolean(getServerEnv().YOUTUBE_API_KEY);
 
 /** Title, channel and thumbnail of one video from YouTube's public oEmbed (only embeddable, public videos answer). */
@@ -39,11 +41,14 @@ async function lookUp(id: string): Promise<FoundVideo | null> {
   return { youtubeId: id, title: data.title.slice(0, 200), channel: (data.author_name ?? "").slice(0, 200), thumbnail: youtubeThumbnail(id), durationSeconds: null };
 }
 
-/** Topic search on YouTube: safe search, embeddable videos only, with durations. */
-export async function searchYouTube(query: string): Promise<FoundVideo[]> {
+/**
+ * Topic search on YouTube: safe search, Education category, embeddable videos
+ * only, with durations. Short topics ("physics") are aimed at the child's class.
+ */
+export async function searchYouTube(query: string, grade?: number | null): Promise<FoundVideo[]> {
   const key = getServerEnv().YOUTUBE_API_KEY;
   if (!key) throw new VideoError("Topic search needs a YouTube key. You can still paste a YouTube link.", "no-key");
-  const params = new URLSearchParams({ part: "snippet", type: "video", maxResults: "15", q: query, safeSearch: "strict", videoEmbeddable: "true", regionCode: "IN", relevanceLanguage: "en" });
+  const params = new URLSearchParams({ part: "snippet", type: "video", maxResults: "25", q: searchQuery(query, grade), safeSearch: "strict", videoEmbeddable: "true", videoCategoryId: "27", regionCode: "IN", relevanceLanguage: "en" });
   const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`, { headers: { "x-goog-api-key": key }, signal: AbortSignal.timeout(10_000) });
   if (res.status === 403) throw new VideoError("YouTube search has reached today's free limit. Try again tomorrow, or paste a link.", "quota");
   if (!res.ok) throw new VideoError("YouTube search isn't working right now. Try pasting a link.", "other");
@@ -63,8 +68,8 @@ export async function searchYouTube(query: string): Promise<FoundVideo[]> {
       thumbnail: youtubeThumbnail(i.id!.videoId!),
       durationSeconds: isoDurationSeconds(byId.get(i.id!.videoId!)?.contentDetails?.duration),
     }))
-    // Skip Shorts (under a minute): they rarely teach anything.
-    .filter((v) => v.durationSeconds === null || v.durationSeconds >= 60)
+    // Skip Shorts, reels and edits: they rarely teach anything.
+    .filter((v) => (v.durationSeconds === null || v.durationSeconds >= 60) && !NOT_LESSONS.test(v.title))
     .slice(0, 12);
 }
 
@@ -81,7 +86,7 @@ export async function findVideos(ctx: ParentContext, childId: string, input: str
     if (!one) throw new VideoError("That video can't be shown here (it may be private, removed or not allowed in other apps).", "not-found");
     videos = [one];
   } else {
-    videos = await searchYouTube(text.slice(0, 120));
+    videos = await searchYouTube(text.slice(0, 120), child.grade_id);
   }
   const { data: have } = await ctx.supabase.from("child_videos").select("youtube_id").eq("child_id", child.id).in("youtube_id", videos.map((v) => v.youtubeId));
   const added = new Set((have ?? []).map((h) => h.youtube_id));

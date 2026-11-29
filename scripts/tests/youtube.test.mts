@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeEntities, formatDuration, isoDurationSeconds, looksLikeLink, youtubeIdFrom } from "../../src/features/videos/youtube";
+import { decodeEntities, formatDuration, isoDurationSeconds, looksLikeLink, searchQuery, youtubeIdFrom } from "../../src/features/videos/youtube";
 
 test("YouTube links of every shape give the video id", () => {
   for (const link of [
@@ -32,4 +32,12 @@ test("durations and titles", () => {
   assert.equal(formatDuration(253), "4:13");
   assert.equal(formatDuration(3725), "1:02:05");
   assert.equal(decodeEntities("Crops &amp; Soil: Farmer&#39;s &quot;Guide&quot;"), `Crops & Soil: Farmer's "Guide"`);
+});
+
+test("short topics are aimed at the child's class", () => {
+  assert.equal(searchQuery("physics", 6), "physics for class 6 students");
+  assert.equal(searchQuery("  magnets  ", null), "magnets for kids");
+  assert.equal(searchQuery("photosynthesis for kids", 6), "photosynthesis for kids");
+  assert.equal(searchQuery("fractions class 5", 6), "fractions class 5");
+  assert.equal(searchQuery("NCERT chapter 4 science", 6), "NCERT chapter 4 science");
 });

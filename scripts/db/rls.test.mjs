@@ -622,6 +622,17 @@ describe("child onboarding and PIN access", () => {
       });
       await rejects(db.query(`insert into public.child_videos (family_id, child_id, kind, youtube_id, title) values ($1, $2, 'youtube', 'not-an-id', 'x')`, [FAMILY_A, AARAV]), /youtube_id_check/);
       await rejects(db.query(`insert into public.child_videos (family_id, child_id, kind, youtube_id, title) values ($1, $2, 'youtube', 'dQw4w9WgXcQ', 'again')`, [FAMILY_A, AARAV]), /duplicate key/);
+      // The app adds ticked videos with an upsert: it must find the unique constraint.
+      await db.query(
+        `insert into public.child_videos (family_id, child_id, kind, youtube_id, title, visible) values ($1, $2, 'youtube', 'dQw4w9WgXcQ', 'Crops explained (new title)', true)
+         on conflict (child_id, youtube_id) do update set title = excluded.title, visible = excluded.visible`,
+        [FAMILY_A, AARAV],
+      );
+      const [renamed] = await rows("select title from public.child_videos where id = $1", [shown]);
+      assert.equal(renamed.title, "Crops explained (new title)");
+      // Two uploads (no YouTube id) never clash.
+      await db.query(`insert into public.child_videos (family_id, child_id, kind, storage_path, mime_type, title) values ($1, $2, 'upload', 'f/c/videos/y.mp4', 'video/mp4', 'Second upload')`, [FAMILY_A, AARAV]);
+      await db.query("delete from public.child_videos where storage_path = 'f/c/videos/y.mp4'");
       assert.equal(await count("select * from public.child_videos where child_id = $1", [AARAV]), 2);
     });
     await asUser(db, CHILD_A_USER, async () => {

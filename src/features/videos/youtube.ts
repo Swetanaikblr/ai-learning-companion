@@ -28,6 +28,13 @@ export function youtubeIdFrom(input: string): string | null {
 /** Does the text look like a link (as opposed to a topic to search for)? */
 export const looksLikeLink = (input: string) => /^(https?:\/\/|www\.|youtu\.?be|m\.youtube|youtube\.com)/i.test(input.trim());
 
+/** "physics" -> "physics for class 6 students"; queries that already say who they're for are left alone. */
+export function searchQuery(query: string, grade?: number | null) {
+  const q = query.replace(/\s+/g, " ").trim();
+  if (/\b(class|grade|std|standard|kids?|children|child|students?|ncert|cbse|icse)\b/i.test(q)) return q;
+  return grade ? `${q} for class ${grade} students` : `${q} for kids`;
+}
+
 export const youtubeWatchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 export const youtubeThumbnail = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 
