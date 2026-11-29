@@ -1,4 +1,4 @@
-import { BookOpen, LayoutDashboard, Library, PlayCircle, Search, Settings, Upload, UserPlus, type LucideIcon } from "lucide-react";
+import { BarChart3, ClipboardList, Film, LayoutDashboard, Library, PlayCircle, Search, Settings, Upload, UserPlus, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   title: string;
@@ -6,13 +6,19 @@ export interface NavItem {
   icon: LucideIcon;
   /** Highlight only on this exact path (not its sub-pages). */
   exact?: boolean;
+  /** Highlight on any path this matches (instead of the href rules). */
+  match?: RegExp;
 }
 
 /** Primary navigation for the parent application shell. */
 export const appNavigation: NavItem[] = [
-  { title: "Family", href: "/dashboard", icon: LayoutDashboard },
+  // Family: the overview and each child's profile page.
+  { title: "Family", href: "/dashboard", icon: LayoutDashboard, match: /^\/(dashboard|children\/(?!new)[^/]+\/?$)/ },
+  // These open the child's page directly (or ask which child, with several).
+  { title: "Learning dashboard", href: "/progress", icon: BarChart3, match: /^\/(progress|children\/[^/]+\/progress)(\/|$)/ },
+  { title: "Tests", href: "/tests", icon: ClipboardList, match: /^\/(tests|children\/[^/]+\/tests)(\/|$)/ },
+  { title: "Videos", href: "/videos", icon: Film, match: /^\/(videos|children\/[^/]+\/videos)(\/|$)/ },
   { title: "Add child", href: "/children/new", icon: UserPlus },
-  { title: "Learn", href: "/learn", icon: BookOpen },
   { title: "Settings", href: "/settings", icon: Settings },
 ];
 

@@ -17,9 +17,11 @@ function NavList({ pathname, onNavigate, variant = "parent" }: NavProps & { path
       {shellNavigation[variant].items.map((item) => {
         const active =
           pathname !== null &&
-          (pathname === item.href ||
-            (!item.exact && pathname.startsWith(`${item.href}/`)) ||
-            (item.exact && pathname.startsWith(`${item.href}/`) && !shellNavigation[variant].items.some((other) => other !== item && pathname.startsWith(other.href))));
+          (item.match
+            ? item.match.test(pathname)
+            : pathname === item.href ||
+              (!item.exact && pathname.startsWith(`${item.href}/`)) ||
+              (item.exact && pathname.startsWith(`${item.href}/`) && !shellNavigation[variant].items.some((other) => other !== item && pathname.startsWith(other.href))));
         return (
           <Link
             key={item.href}
