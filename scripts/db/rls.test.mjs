@@ -467,4 +467,34 @@ describe("child onboarding and PIN access", () => {
       );
     });
   });
+
+  test("app usage: the server adds on-screen time (max 60 s a step), keeps every page, and only the family's parents can read it", async () => {
+    const visit = "a7000000-0000-4000-8000-000000000001";
+    await asUser(db, null, async () => {
+      await db.query("select public.record_app_usage($1, $2, 'study', 15, $3::jsonb)", [visit, AARAV, JSON.stringify({ chapterId: "x", pages: [9] })]);
+      await db.query("select public.record_app_usage($1, $2, 'study', 500, $3::jsonb)", [visit, AARAV, JSON.stringify({ chapterId: "x", pages: [10, 9] })]);
+    }, { role: "service_role" });
+    await asUser(db, PARENT_A, async () => {
+      const [row] = await rows("select active_seconds, detail from public.app_usage where id = $1", [visit]);
+      assert.equal(row.active_seconds, 75);
+      assert.deepEqual(row.detail.pages, [9, 10]);
+      await rejects(db.query("select public.record_app_usage($1, $2, 'study', 15, '{}'::jsonb)", [visit, AARAV]), /permission denied/);
+      await rejects(db.query("insert into public.app_usage (id, child_id, module) values (gen_random_uuid(), $1, 'home')", [AARAV]), /permission denied/);
+    });
+    await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.app_usage"), 0));
+  });
+
+  test("water and breaks: one row a day, glasses set, breaks and routines added up, parents of the family only", async () => {
+    await asUser(db, null, async () => {
+      await db.query("select public.record_wellbeing($1, '2026-11-28', 2::smallint, true, false)", [AARAV]);
+      await db.query("select public.record_wellbeing($1, '2026-11-28', 4::smallint, true, true)", [AARAV]);
+      await db.query("select public.record_wellbeing($1, '2026-11-28', null, false, false)", [AARAV]);
+    }, { role: "service_role" });
+    await asUser(db, PARENT_A, async () => {
+      const [day] = await rows("select water_glasses, water_breaks, exercise_routines from public.wellbeing_days where child_id = $1", [AARAV]);
+      assert.deepEqual(day, { water_glasses: 4, water_breaks: 2, exercise_routines: 1 });
+      await rejects(db.query("select public.record_wellbeing($1, '2026-11-28', 9::smallint)", [AARAV]), /permission denied/);
+    });
+    await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.wellbeing_days"), 0));
+  });
 });

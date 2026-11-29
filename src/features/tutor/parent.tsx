@@ -139,7 +139,7 @@ function Item({ item, companionName, highlight = false }: { item: ReportItem; co
 export function ChatReport({ name, companionName, report }: { name: string; companionName: string; report: Awaited<ReturnType<typeof getChildChatReport>> }) {
   const { week, attention, recent } = report;
   return (
-    <section className="mt-8 rounded-2xl border border-border bg-card p-5">
+    <section className="mt-8 rounded-2xl border border-border bg-surface p-5">
       <h2 className="text-lg font-semibold">What {name} asks the AI</h2>
       <p className="mb-4 text-sm text-muted-foreground">
         Everything {name} says to {companionName} (the voice companion) and the study buddy in Kids mode. Click a message to see the answer.

@@ -48,7 +48,8 @@ async function FamilyOverview() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {children.map((child) => (
-            <Link key={child.id} href={`/children/${child.id}`} className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+            <div key={child.id} className="flex flex-col gap-2">
+            <Link href={`/children/${child.id}`} className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
               <Card className="h-full transition-shadow group-hover:shadow-md">
                 <CardContent className="flex items-start gap-4">
                   <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-3xl dark:bg-brand-950/50" aria-hidden>
@@ -71,6 +72,10 @@ async function FamilyOverview() {
                 </CardContent>
               </Card>
             </Link>
+            <Link href={`/children/${child.id}/progress`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              📊 Learning dashboard
+            </Link>
+            </div>
           ))}
         </div>
       )}

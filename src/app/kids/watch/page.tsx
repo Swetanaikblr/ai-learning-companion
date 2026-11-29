@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { VideoShelf, type ShelfVideo } from "@/features/companion/components/video-shelf";
 import { requireKidSession } from "@/features/kids/session";
+import { UsageTracker } from "@/features/usage/usage-tracker";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Watch" };
@@ -37,6 +38,7 @@ async function Watch() {
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
+      <UsageTracker module="watch" />
       <header className="mb-6 flex items-center gap-3">
         <Link href="/kids/home" className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm hover:bg-slate-50" aria-label="Back to home">
           <ArrowLeft className="h-5 w-5" />

@@ -6,6 +6,8 @@ import { CompanionHome } from "@/features/companion/components/companion-home";
 import { getCompanionState } from "@/features/companion/server";
 import { requireKidSession } from "@/features/kids/session";
 import { isTutorConfigured } from "@/features/tutor/service";
+import { WaterTracker } from "@/features/companion/components/water-tracker";
+import { UsageTracker } from "@/features/usage/usage-tracker";
 
 const MOODS = [
   { key: "study", title: "Study", hint: "Read & learn a chapter", emoji: "📚", href: "/kids/study", tone: "from-sky-50 to-indigo-50 border-indigo-100" },
@@ -33,6 +35,7 @@ async function KidHome() {
       suggestions={state.suggestions}
       aiReady={isTutorConfigured()}
     >
+      <UsageTracker module="home" />
       <section className="mt-8">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">What are you in the mood for?</h2>
@@ -94,6 +97,9 @@ async function KidHome() {
             <p className="text-xs text-slate-500">
               Study bursts of {state.prefs.sessionLength} min · break every {state.prefs.breakEvery} min
             </p>
+          </div>
+          <div className="rounded-3xl border border-sky-100 bg-sky-50/60 p-4 shadow-sm">
+            <WaterTracker compact />
           </div>
           {state.prefs.healthReminders ? (
             <p className="rounded-3xl bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-900">

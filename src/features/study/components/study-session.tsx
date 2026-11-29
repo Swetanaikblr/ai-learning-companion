@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Mic, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
 import { playApplause, playBell } from "@/features/companion/sounds";
 import { chooseVoice, listen, listenContinuously, listeningSupported, loadVoices, speak, speechChunks, stopSpeaking } from "@/features/companion/voice";
+import { WaterTracker } from "@/features/companion/components/water-tracker";
+import { UsageTracker } from "@/features/usage/usage-tracker";
 import { cn } from "@/lib/utils/cn";
 import { readingCoverage, studyChoice, type Assessment, type StudyPage } from "../pages";
 
@@ -287,6 +289,7 @@ export function StudySession(props: StudySessionProps) {
       setStudySeconds(0);
       setBreakLeft(breakLength);
       setStage("break");
+      void fetch("/api/kids/wellbeing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ waterBreak: true }) }).catch(() => {});
       now.say(`Great work, ${now.childName}! Time for a water break. Drink some water, stretch, and rest your eyes. Come back in ${Math.round(breakLength / 60)} minutes. I'll ring the bell!`);
     }, 1000);
     return () => clearInterval(timer);
@@ -344,8 +347,15 @@ export function StudySession(props: StudySessionProps) {
 
   // ------------------------------------------------------------------ view
   const coverage = readingCoverage(page.text, `${heard.final} ${heard.interim}`);
+  const tracker = (
+    <UsageTracker
+      module="study"
+      detail={{ chapterId: chapter.id, chapter: `Ch ${chapter.number}: ${chapter.title}`, subject: chapter.subject, mode: stage === "break" ? "break" : (mode ?? "choosing"), pages: mode && stage !== "break" ? [page.page] : [] }}
+    />
+  );
   const header = (
     <header className="flex flex-wrap items-center gap-3">
+      {tracker}
       <Link href="/kids/study" onClick={stopAll} className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm hover:bg-slate-50" aria-label="Back to chapters">
         <ArrowLeft className="h-5 w-5" />
       </Link>
@@ -421,6 +431,13 @@ export function StudySession(props: StudySessionProps) {
           <h2 className="mt-3 text-3xl font-extrabold">Water break!</h2>
           <p className="mx-auto mt-2 max-w-md text-slate-600">Drink some water, stretch your arms and rest your eyes. I&apos;ll ring the bell when it&apos;s time to come back.</p>
           <p className="mt-6 font-mono text-6xl font-bold tabular-nums text-sky-600">{mmss(breakLeft)}</p>
+          <div className="mx-auto mt-6 max-w-md rounded-2xl bg-white/80 p-4 shadow-sm">
+            <WaterTracker
+              onSaved={(n) =>
+                say(n === 0 ? "No water yet? Let's have a glass now!" : n >= 8 ? `Wow, ${n} glasses! Super hydrated!` : `${n} glass${n === 1 ? "" : "es"} so far. Great job, keep sipping!`)
+              }
+            />
+          </div>
           <div className="mt-6 flex justify-center gap-3">
             <Link href="/kids/move" className="rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold hover:bg-slate-50">🤸 Do a stretch break</Link>
             <button type="button" onClick={() => { breakClock.current = 1; }} className="rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white">

@@ -78,6 +78,44 @@ export type Database = {
           },
         ]
       }
+      app_usage: {
+        Row: {
+          active_seconds: number
+          child_id: string
+          detail: Json
+          id: string
+          last_seen_at: string
+          module: string
+          started_at: string
+        }
+        Insert: {
+          active_seconds?: number
+          child_id: string
+          detail?: Json
+          id: string
+          last_seen_at?: string
+          module: string
+          started_at?: string
+        }
+        Update: {
+          active_seconds?: number
+          child_id?: string
+          detail?: Json
+          id?: string
+          last_seen_at?: string
+          module?: string
+          started_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "app_usage_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: false
+            referencedRelation: "child_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       child_access_devices: {
         Row: {
           created_at: string
@@ -1629,6 +1667,41 @@ export type Database = {
           },
         ]
       }
+      wellbeing_days: {
+        Row: {
+          child_id: string
+          day: string
+          exercise_routines: number
+          updated_at: string
+          water_breaks: number
+          water_glasses: number
+        }
+        Insert: {
+          child_id: string
+          day: string
+          exercise_routines?: number
+          updated_at?: string
+          water_breaks?: number
+          water_glasses?: number
+        }
+        Update: {
+          child_id?: string
+          day?: string
+          exercise_routines?: number
+          updated_at?: string
+          water_breaks?: number
+          water_glasses?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wellbeing_days_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: false
+            referencedRelation: "child_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1671,6 +1744,26 @@ export type Database = {
           metadata: Json
           similarity: number
         }[]
+      }
+      record_app_usage: {
+        Args: {
+          p_id: string
+          p_child_id: string
+          p_module: string
+          p_seconds: number
+          p_detail?: Json
+        }
+        Returns: string
+      }
+      record_wellbeing: {
+        Args: {
+          p_child_id: string
+          p_day: string
+          p_glasses?: number
+          p_add_break?: boolean
+          p_add_routine?: boolean
+        }
+        Returns: Database["public"]["Tables"]["wellbeing_days"]["Row"]
       }
       set_child_pin: {
         Args: {

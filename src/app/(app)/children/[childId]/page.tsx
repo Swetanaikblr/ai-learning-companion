@@ -10,7 +10,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { ChildEditor } from "@/features/children/components/child-editor";
 import { BOARDS } from "@/features/children/options";
 import { getChildDetail, listSubjectOptions } from "@/features/children/queries";
-import { ChatReport, getChildChatReport } from "@/features/tutor/parent";
 import { requireParent } from "@/lib/auth/parent";
 
 export const metadata: Metadata = { title: "Child profile" };
@@ -36,8 +35,6 @@ async function ChildProfile({ params, searchParams }: PageProps<"/children/[chil
 
   const { child } = detail;
   const name = child.display_name || child.first_name;
-  const report = await getChildChatReport(ctx.supabase, child.id);
-  const companionName = detail.preferences?.companion_name ?? "Echo";
 
   return (
     <>
@@ -56,6 +53,9 @@ async function ChildProfile({ params, searchParams }: PageProps<"/children/[chil
             <Badge tone={detail.hasPin ? "success" : "warning"}>{detail.hasPin ? "PIN set" : "No PIN"}</Badge>
           </div>
         </div>
+        <Link href={`/children/${child.id}/progress`} className={buttonVariants()}>
+          📊 Learning dashboard
+        </Link>
       </div>
 
       {query.created ? (
@@ -65,7 +65,15 @@ async function ChildProfile({ params, searchParams }: PageProps<"/children/[chil
       ) : null}
 
       <ChildEditor detail={detail} subjects={subjects} initialTab={typeof query.tab === "string" ? query.tab : undefined} />
-      <ChatReport name={name} companionName={companionName} report={report} />
+      <section className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5">
+        <div>
+          <h2 className="text-lg font-semibold">What {name} does and asks in the app</h2>
+          <p className="text-sm text-muted-foreground">Time per module, questions asked, chapters studied and understanding, all on the learning dashboard.</p>
+        </div>
+        <Link href={`/children/${child.id}/progress`} className={buttonVariants({ variant: "secondary" })}>
+          Open dashboard
+        </Link>
+      </section>
     </>
   );
 }

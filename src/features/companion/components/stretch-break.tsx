@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, SkipForward } from "lucide-react";
 import { chooseVoice, loadVoices, speak, stopSpeaking } from "../voice";
+import { UsageTracker } from "@/features/usage/usage-tracker";
 import { ExerciseFigure, type Move } from "./exercise-figure";
 
 interface Step {
@@ -102,6 +103,7 @@ export function StretchBreak({ companionName, voice: savedVoice, gender }: { com
         clearInterval(timer);
         if (i + 1 >= STEPS.length) {
           setPhase("done");
+          void fetch("/api/kids/wellbeing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ routineDone: true }) }).catch(() => {});
           speak(`All done! Brilliant moving. ${name} is proud of you!`, { voiceName: v });
         } else {
           setIndex(i + 1);
@@ -151,10 +153,15 @@ export function StretchBreak({ companionName, voice: savedVoice, gender }: { com
   const doneReps = STEPS.slice(0, index).reduce((n, s) => n + s.reps, 0) + (phase === "go" ? rep - 1 : 0);
   const minutes = Math.round(STEPS.reduce((n, s) => n + s.period * s.reps + 5, 0) / 60);
 
+  // Time on this page is reported as "exercise" only while the routine runs.
+  const exercising = (phase === "intro" || phase === "go") && !paused;
+  const tracker = <UsageTracker key={exercising ? "exercise" : "idle"} module="move" detail={{ mode: exercising ? "exercise" : "idle" }} />;
+
   if (phase === "idle" || phase === "done") {
     const done = phase === "done";
     return (
       <div className="rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-10">
+        {tracker}
         <ExerciseFigure move={done ? "breathe" : "reach"} period={done ? 6 : 3} />
         <h2 className="mt-3 text-2xl font-extrabold">{done ? "All done! Brilliant! 🏆" : "Move with me!"}</h2>
         <p className="mx-auto mt-2 max-w-md text-slate-600">
@@ -171,6 +178,7 @@ export function StretchBreak({ companionName, voice: savedVoice, gender }: { com
 
   return (
     <div className="rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-sm sm:p-8">
+      {tracker}
       <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
         Move {index + 1} of {STEPS.length}
       </p>

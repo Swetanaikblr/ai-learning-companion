@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { requireKidSession } from "@/features/kids/session";
+import { UsageTracker } from "@/features/usage/usage-tracker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { TutorChat, type ChatMessage } from "@/features/tutor/components/tutor-chat";
 import { getTutorChild, getTutorConversation, isTutorConfigured, listTutorConversations } from "@/features/tutor/service";
@@ -30,6 +31,7 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col gap-4 sm:h-[calc(100dvh-4rem)]">
+      <UsageTracker module={friend ? "chat" : "study"} detail={friend ? undefined : { mode: guide ? "guide" : "questions" }} />
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href="/kids/home" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/80 shadow-sm hover:bg-white" aria-label="Back to home">
