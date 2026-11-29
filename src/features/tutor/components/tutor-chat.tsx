@@ -24,8 +24,6 @@ interface Props {
   initialMessages: ChatMessage[];
   subjects: { id: string; name: string }[];
   configured: boolean;
-  /** Opened from "Ask Guide": step-by-step help with homework. */
-  guide?: boolean;
   /** "companion": chat with the friend about anything; "tutor": study help from their books. */
   chatMode?: "companion" | "tutor";
   companionName?: string;
@@ -45,7 +43,7 @@ const FRIEND_STARTERS = [
   "Tell me a short story about a brave cat",
 ];
 
-export function TutorChat({ childName, conversationId, initialMessages, subjects, configured, guide = false, chatMode = "tutor", companionName = "Echo" }: Props) {
+export function TutorChat({ childName, conversationId, initialMessages, subjects, configured, chatMode = "tutor", companionName = "Echo" }: Props) {
   const friend = chatMode === "companion";
   const STARTERS = friend ? FRIEND_STARTERS : STUDY_STARTERS;
   const avatar = friend ? "🤖" : "🦉";
@@ -146,14 +144,12 @@ export function TutorChat({ childName, conversationId, initialMessages, subjects
             <span className="text-6xl" aria-hidden>{avatar}</span>
             <div>
               <h2 className="text-2xl font-bold">
-                {friend ? `Hey ${childName}! What's on your mind?` : guide ? `Stuck on something, ${childName}?` : `Hi ${childName}! What shall we learn?`}
+                {friend ? `Hey ${childName}! What's on your mind?` : `Stuck on homework, ${childName}?`}
               </h2>
               <p className="mt-1 text-slate-600">
                 {friend
                   ? `Ask ${companionName} anything: science, space, animals, sports, stories, jokes or your homework.`
-                  : guide
-                    ? "Type the question you're working on. I'll give you hints, one step at a time, so you can solve it yourself."
-                    : <>Ask me anything from your books. I&apos;ll show you which page it&apos;s on.</>}
+                  : "Type the question you're working on. I'll give you hints one step at a time, so you solve it yourself, and show you which page of your book it's on."}
               </p>
             </div>
             <div className="grid w-full max-w-xl gap-2 sm:grid-cols-2">

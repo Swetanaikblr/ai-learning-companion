@@ -16,8 +16,7 @@ const MOODS = [
   { key: "draw", title: "Draw", hint: "Freehand sketchpad", emoji: "🎨", href: "/kids/draw", tone: "from-violet-50 to-fuchsia-50 border-violet-100" },
   { key: "watch", title: "Watch", hint: "Approved videos", emoji: "▶️", href: "/kids/watch", tone: "from-rose-50 to-pink-50 border-rose-100" },
   { key: "move", title: "Move", hint: "5-min stretch break", emoji: "🤸", href: "/kids/move", tone: "from-emerald-50 to-teal-50 border-emerald-100" },
-  { key: "guide", title: "Ask Guide", hint: "Step-by-step help", emoji: "🧭", href: "/kids/tutor?mode=study&guide=1", tone: "from-amber-50 to-orange-50 border-amber-100" },
-  { key: "chat", title: "Ask anything", hint: "Chat with your AI friend", emoji: "💬", href: "/kids/tutor", tone: "from-cyan-50 to-sky-50 border-cyan-100" },
+  { key: "homework", title: "Homework help", hint: "Hints from your own books", emoji: "💡", href: "/kids/tutor?mode=study", tone: "from-amber-50 to-orange-50 border-amber-100" },
 ] as const;
 
 async function KidHome() {
@@ -43,7 +42,7 @@ async function KidHome() {
           <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">What are you in the mood for?</h2>
           <span className="text-xs text-slate-400">Safe personal space</span>
         </div>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
           {MOODS.map((m) => {
             const body = (
               <>

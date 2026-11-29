@@ -27,18 +27,17 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
   const companionName = prefs?.companion_name ?? "Echo";
   // An open chat keeps its kind; a new one is a friend chat unless "Study help" was chosen.
   const friend = conversation ? conversation.mode === "free_chat" : query.mode !== "study";
-  const guide = query.guide === "1";
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col gap-4 sm:h-[calc(100dvh-4rem)]">
-      <UsageTracker module={friend ? "chat" : "study"} detail={friend ? undefined : { mode: guide ? "guide" : "questions" }} />
+      <UsageTracker module={friend ? "chat" : "study"} detail={friend ? undefined : { mode: "questions" }} />
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link href="/kids/home" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/80 shadow-sm hover:bg-white" aria-label="Back to home">
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div>
-            <h1 className="text-xl font-bold sm:text-2xl">{friend ? `Chat with ${companionName}` : "Study help"}</h1>
+            <h1 className="text-xl font-bold sm:text-2xl">{friend ? `Chat with ${companionName}` : "Homework help"}</h1>
             <p className="text-sm text-slate-600">{friend ? "Ask me anything, I'm all ears!" : `Class ${profile.grade} · answers from your own books`}</p>
           </div>
         </div>
@@ -48,7 +47,7 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
               💬 Chat
             </Link>
             <Link href="/kids/tutor?mode=study" role="tab" aria-selected={!friend} className={cn("rounded-full px-3 py-1.5 text-sm font-semibold", !friend ? "bg-indigo-600 text-white" : "text-slate-600 hover:bg-white")}>
-              📚 Study help
+              💡 Homework help
             </Link>
           </div>
           {!friend ? (
@@ -89,7 +88,6 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
           initialMessages={messages}
           subjects={profile.subjectOptions}
           configured={isTutorConfigured()}
-          guide={guide}
           chatMode={friend ? "companion" : "tutor"}
           companionName={companionName}
         />
