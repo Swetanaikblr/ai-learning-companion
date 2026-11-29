@@ -458,7 +458,7 @@ export function StudySession(props: StudySessionProps) {
           <h2 className="mt-3 text-3xl font-extrabold">Chapter finished!</h2>
           <p className="mx-auto mt-2 max-w-md text-slate-600">Amazing work, {childName}. Want to test yourself with a quick quiz?</p>
           <div className="mt-6 flex justify-center gap-3">
-            <Link href={`/kids/tutor?mode=study`} className="rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white">Quiz me</Link>
+            <Link href="/kids/quiz" className="rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white">Quiz me</Link>
             <Link href="/kids/study" className="rounded-full border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold">Another chapter</Link>
           </div>
         </div>

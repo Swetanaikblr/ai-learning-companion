@@ -1,12 +1,12 @@
 import "server-only";
 import type { ParentContext } from "@/lib/auth/parent";
-import { dayKey, summarize, type WellbeingRow } from "./summary";
+import { dayKey, summarize, type QuizRow, type WellbeingRow } from "./summary";
 
 /** Everything the learning dashboard shows for one child over the last `days` days (RLS: the parent's own children only). */
 export async function loadProgress(ctx: ParentContext, childId: string, days: number) {
   const since = new Date(Date.now() - (days + 1) * 86_400_000).toISOString();
   const timeZone = ctx.family.timezone || "Asia/Kolkata";
-  const [{ data: usage }, { data: messages }, { data: prefs }, { data: wellbeing }] = await Promise.all([
+  const [{ data: usage }, { data: messages }, { data: prefs }, { data: wellbeing }, { data: attempts }] = await Promise.all([
     ctx.supabase.from("app_usage").select("module, detail, started_at, active_seconds").eq("child_id", childId).gte("started_at", since).limit(5000),
     ctx.supabase
       .from("conversation_messages")
@@ -21,9 +21,20 @@ export async function loadProgress(ctx: ParentContext, childId: string, days: nu
       .select("day, water_glasses, water_breaks, exercise_routines")
       .eq("child_id", childId)
       .gte("day", dayKey(since, timeZone)),
+    ctx.supabase
+      .from("quiz_attempts")
+      .select("percentage, submitted_at, quizzes(title, chapter_id)")
+      .eq("child_id", childId)
+      .not("submitted_at", "is", null)
+      .gte("submitted_at", since)
+      .limit(500),
   ]);
+  const quizzes: QuizRow[] = (attempts ?? []).map((a) => {
+    const quiz = a.quizzes as { title: string; chapter_id: string | null } | null;
+    return { chapter_id: quiz?.chapter_id ?? null, title: quiz?.title ?? "Quiz", percentage: Number(a.percentage ?? 0), submitted_at: a.submitted_at! };
+  });
   return {
-    summary: summarize((usage ?? []) as never, messages ?? [], { days, timeZone, dailyGoalMinutes: prefs?.daily_study_goal_minutes ?? 60, wellbeing: (wellbeing ?? []) as WellbeingRow[] }),
+    summary: summarize((usage ?? []) as never, messages ?? [], { days, timeZone, dailyGoalMinutes: prefs?.daily_study_goal_minutes ?? 60, wellbeing: (wellbeing ?? []) as WellbeingRow[], quizzes }),
     companionName: prefs?.companion_name ?? "Echo",
   };
 }

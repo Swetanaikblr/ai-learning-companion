@@ -108,3 +108,25 @@ describe("water, breaks and exercise", () => {
     assert.ok(insights(withHealth, "Saiish", 7).some((l) => l === "Saiish took 2 water breaks, drank about 3.5 glasses of water a day (could drink more), exercised for 7 min and finished 1 full Move routine."));
   });
 });
+
+describe("quizzes on the dashboard", () => {
+  const s = summarize(usage, messages, {
+    days: 7,
+    timeZone: TZ,
+    dailyGoalMinutes: 60,
+    now: NOW,
+    quizzes: [
+      { chapter_id: "c1", title: "Ch 1: Crops", percentage: 60, submitted_at: at(2) },
+      { chapter_id: "c1", title: "Ch 1: Crops", percentage: 90, submitted_at: at(1) },
+      { chapter_id: "c9", title: "Ch 9: Soil", percentage: 40, submitted_at: at(0) },
+    ],
+  });
+  test("shows the latest score per chapter and the average", () => {
+    assert.deepEqual(s.quizzes, { taken: 3, average: 63 });
+    const crops = s.chapters.find((c) => c.key === "c1")!;
+    assert.equal(crops.quiz, 90);
+    assert.equal(crops.quizzes, 2);
+    assert.equal(s.chapters.find((c) => c.chapter === "Ch 9: Soil")?.quiz, 40, "a quizzed chapter appears even if not studied");
+    assert.ok(insights(s, "Saiish", 7).some((l) => l === "Saiish took 3 quizzes with an average score of 63%."));
+  });
+});

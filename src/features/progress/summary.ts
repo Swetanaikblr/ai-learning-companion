@@ -36,6 +36,14 @@ export interface WellbeingRow {
 
 export const WATER_GOAL = 8;
 
+/** A finished quiz (from quiz_attempts + quizzes). */
+export interface QuizRow {
+  chapter_id: string | null;
+  title: string;
+  percentage: number;
+  submitted_at: string;
+}
+
 export interface ChapterProgress {
   key: string;
   subject: string;
@@ -46,6 +54,9 @@ export interface ChapterProgress {
   understanding: number | null;
   checks: number;
   lastStudied: string;
+  /** Latest quiz score on this chapter (%), and how many quizzes. */
+  quiz: number | null;
+  quizzes: number;
 }
 
 /** "2026-11-28" for an instant, in the family's timezone. */
@@ -61,7 +72,7 @@ export function lastDays(days: number, timeZone: string, now = new Date()) {
 export function summarize(
   usage: UsageRow[],
   messages: MessageRow[],
-  options: { days: number; timeZone: string; dailyGoalMinutes: number; now?: Date; wellbeing?: WellbeingRow[] },
+  options: { days: number; timeZone: string; dailyGoalMinutes: number; now?: Date; wellbeing?: WellbeingRow[]; quizzes?: QuizRow[] },
 ) {
   const { days, timeZone } = options;
   const keys = lastDays(days, timeZone, options.now);
@@ -105,7 +116,7 @@ export function summarize(
       if (at > existing.lastStudied) existing.lastStudied = at;
       return existing;
     }
-    const created: ChapterProgress = { key, subject, chapter, pages: 0, minutes: 0, modes: [], understanding: null, checks: 0, lastStudied: at };
+    const created: ChapterProgress = { key, subject, chapter, pages: 0, minutes: 0, modes: [], understanding: null, checks: 0, lastStudied: at, quiz: null, quizzes: 0 };
     chapters.set(key, created);
     return created;
   };
@@ -136,6 +147,14 @@ export function summarize(
     const s = scores.get(c.key) ?? [];
     c.checks = s.length;
     c.understanding = s.length ? Math.round(s.reduce((a, b) => a + b, 0) / s.length) : null;
+  }
+  // Quizzes (oldest first, so the latest score wins)
+  const quizzes = (options.quizzes ?? []).filter((q) => keys.includes(dayKey(q.submitted_at, timeZone))).sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
+  for (const q of quizzes) {
+    const c = q.chapter_id && chapters.has(q.chapter_id) ? chapters.get(q.chapter_id)! : chapterFor(q.chapter_id ?? `quiz:${q.title}`, "", q.title, q.submitted_at);
+    c.quiz = Math.round(q.percentage);
+    c.quizzes += 1;
+    if (q.submitted_at > c.lastStudied) c.lastStudied = q.submitted_at;
   }
   const chapterList = [...chapters.values()].sort((a, b) => b.lastStudied.localeCompare(a.lastStudied));
   const allScores = [...scores.values()].flat();
@@ -170,6 +189,10 @@ export function summarize(
     chapters: chapterList,
     pagesStudied: chapterList.reduce((n, c) => n + c.pages, 0),
     understanding: allScores.length ? Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length) : null,
+    quizzes: {
+      taken: quizzes.length,
+      average: quizzes.length ? Math.round(quizzes.reduce((n, q) => n + q.percentage, 0) / quizzes.length) : null,
+    },
     wellbeing: {
       daily: wellbeingDaily,
       waterBreaks: wellbeingDaily.reduce((n, d) => n + d.breaks, 0),
@@ -202,6 +225,9 @@ export function insights(s: ProgressSummary, name: string, days: number) {
           ? `Understanding is on track (average ${s.understanding}%); a few ideas needed help.`
           : `Understanding needs support (average ${s.understanding}%); revisiting chapters together could help.`,
     );
+  }
+  if (s.quizzes.taken) {
+    out.push(`${name} took ${s.quizzes.taken} quiz${s.quizzes.taken === 1 ? "" : "zes"} with an average score of ${s.quizzes.average}%${s.quizzes.average! >= 80 ? ". Great results!" : s.quizzes.average! < 50 ? "; reviewing those chapters together could help." : "."}`);
   }
   if (s.questions.total) {
     const main = (Object.entries(s.questions.topics) as [ChatTopic, number][]).sort((a, b) => b[1] - a[1])[0];

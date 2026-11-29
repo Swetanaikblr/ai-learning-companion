@@ -94,12 +94,13 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Stat label="Time in app" value={formatMinutes(s.totalMinutes)} hint={days > 1 ? `${s.activeDays} of ${days} days active` : undefined} />
         <Stat label="Study time" value={formatMinutes(s.studyMinutes)} hint={`Today ${s.todayStudyMinutes} of ${s.dailyGoalMinutes} min goal`} />
         <Stat label="Questions asked" value={String(s.questions.total)} hint={s.questions.concerns ? `⚠ ${s.questions.concerns} to look at` : "No concerns"} />
         <Stat label="Book pages studied" value={String(s.pagesStudied)} hint={`${s.chapters.length} chapter${s.chapters.length === 1 ? "" : "s"}`} />
         <Stat label="Understanding" value={s.understanding === null ? "–" : `${s.understanding}%`} hint="Average when explaining pages back" />
+        <Stat label="Quizzes" value={s.quizzes.average === null ? "–" : `${s.quizzes.average}%`} hint={`${s.quizzes.taken} quiz${s.quizzes.taken === 1 ? "" : "zes"} taken`} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -184,7 +185,7 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
         <Card>
           <CardHeader>
             <CardTitle>Chapters studied</CardTitle>
-            <CardDescription>From study sessions: pages covered, time, and how well {name} explained pages back.</CardDescription>
+            <CardDescription>Pages covered, time, how well {name} explained pages back, and the latest quiz score.</CardDescription>
           </CardHeader>
           <CardContent className="p-5">
             {s.chapters.length ? (
@@ -196,6 +197,7 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
                       <th className="pb-2 pr-3 font-medium">Pages</th>
                       <th className="pb-2 pr-3 font-medium">Time</th>
                       <th className="pb-2 pr-3 font-medium">Understanding</th>
+                      <th className="pb-2 pr-3 font-medium">Quiz</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -212,6 +214,10 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
                         <td className="py-2 pr-3">
                           <Meter value={c.understanding} />
                           {c.checks ? <span className="text-[11px] text-muted-foreground">{c.checks} check{c.checks === 1 ? "" : "s"}</span> : null}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {c.quiz === null ? <span className="text-xs text-muted-foreground">–</span> : <Meter value={c.quiz} />}
+                          {c.quizzes > 1 ? <span className="text-[11px] text-muted-foreground">latest of {c.quizzes}</span> : null}
                         </td>
                       </tr>
                     ))}

@@ -497,4 +497,35 @@ describe("child onboarding and PIN access", () => {
     });
     await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.wellbeing_days"), 0));
   });
+
+  test("Kids-mode quiz flow: choices marked by the database, short answers by the server, score added up, keys hidden", async () => {
+    const quiz = "9a000000-0000-4000-8000-000000000001";
+    const [q1, q2, q3] = ["9a100000-0000-4000-8000-000000000001", "9a100000-0000-4000-8000-000000000002", "9a100000-0000-4000-8000-000000000003"];
+    const attempt = "9a200000-0000-4000-8000-000000000001";
+    await asUser(db, null, async () => {
+      await db.query("insert into public.quizzes (id, child_id, title, source, status) values ($1, $2, 'Ch 1 quiz', 'ai_generated', 'published')", [quiz, AARAV]);
+      await db.query(
+        `insert into public.quiz_questions (id, quiz_id, child_id, position, question_type, prompt, options) values
+         ($1, $4, $5, 1, 'single_choice', 'Kharif crops are sown in?', '["Winter","Rainy season","Summer","Spring"]'),
+         ($2, $4, $5, 2, 'true_false', 'Drip irrigation saves water', '["True","False"]'),
+         ($3, $4, $5, 3, 'short_answer', 'Unwanted plants are called?', '[]')`,
+        [q1, q2, q3, quiz, AARAV],
+      );
+      await db.query(
+        `insert into public.quiz_answer_keys (question_id, child_id, correct_answer) values ($1, $4, '1'), ($2, $4, 'true'), ($3, $4, '"weeds"')`,
+        [q1, q2, q3, AARAV],
+      );
+      await db.query("insert into public.quiz_attempts (id, quiz_id, child_id) values ($1, $2, $3)", [attempt, quiz, AARAV]);
+      await db.query("insert into public.quiz_attempt_answers (attempt_id, question_id, child_id, response) values ($1, $2, $3, '1')", [attempt, q1, AARAV]);
+      await db.query("insert into public.quiz_attempt_answers (attempt_id, question_id, child_id, response) values ($1, $2, $3, 'false')", [attempt, q2, AARAV]);
+      await db.query("insert into public.quiz_attempt_answers (attempt_id, question_id, child_id, response, is_correct, points_awarded) values ($1, $2, $3, '\"weed\"', true, 1)", [attempt, q3, AARAV]);
+      const marks = await rows("select question_id, is_correct, points_awarded::int as points from public.quiz_attempt_answers where attempt_id = $1 order by answered_at", [attempt]);
+      assert.deepEqual(marks.map((m) => [m.is_correct, m.points]), [[true, 1], [false, 0], [true, 1]]);
+      const [done] = await rows("update public.quiz_attempts set status = 'submitted' where id = $1 returning status, score::int, max_score::int, percentage::int", [attempt]);
+      assert.deepEqual(done, { status: "graded", score: 2, max_score: 3, percentage: 67 });
+    }, { role: "service_role" });
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.equal(await count("select * from public.quiz_answer_keys where question_id = any($1)", [[q1, q2, q3]]), 0, "a child never reads answer keys");
+    });
+  });
 });
