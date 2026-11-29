@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/types/database";
 import { PRACTICE_KINDS } from "./practice";
 import { extractQa } from "./practice-server";
+import { LinkError, fetchDocument } from "./fetch-link";
 import { ReadError, readMaterial } from "./read";
 import { MATERIAL_KINDS, MATERIAL_TYPES, MAX_MATERIAL_BYTES, MAX_MATERIAL_FILES, chunkText, type MaterialKind } from "./text";
 
@@ -104,7 +105,30 @@ export async function addMaterial(ctx: ParentContext, childId: string, input: Ne
     .single();
   if (error || !doc) throw new Error(`Could not save the material: ${error?.message}`);
   if (paths.length) await readAndStore(ctx, child, doc.id, paths);
-  return doc.id;
+  else if (input.url) await readLink(ctx, child, doc.id, input.url);
+  const { data: saved } = await ctx.supabase.from("family_documents").select("status, error_message, file_paths").eq("id", doc.id).maybeSingle();
+  return { id: doc.id, readable: Boolean(saved?.file_paths.length) && saved?.status === "ready", note: saved?.error_message ?? null };
+}
+
+/**
+ * A link: if it leads to a document (public Google Drive/Docs, Dropbox, a PDF
+ * or photo), keep a private copy and read it like an upload. Otherwise it stays
+ * a link, with a note saying why the AI can't read it.
+ */
+async function readLink(ctx: ParentContext, child: ChildRow, documentId: string, link: string) {
+  try {
+    const file = await fetchDocument(link);
+    const path = `${child.family_id}/${child.id}/materials/${crypto.randomUUID()}/01.${file.ext}`;
+    const { error } = await ctx.supabase.storage.from(BUCKET).upload(path, file.bytes, { contentType: file.mime, upsert: false });
+    if (error) throw new Error(`Could not keep a copy: ${error.message}`);
+    await ctx.supabase.from("family_documents").update({ storage_path: path, file_paths: [path], mime_type: file.mime, size_bytes: file.bytes.length, status: "processing", error_message: null }).eq("id", documentId);
+    await readAndStore(ctx, child, documentId, [path]);
+  } catch (e) {
+    const reason = e instanceof LinkError ? e.message : "That link couldn't be read. Upload the file instead.";
+    if (!(e instanceof LinkError)) console.error("[materials] link failed", e);
+    // Still a useful link for the parent; the note explains why the AI can't use it.
+    await ctx.supabase.from("family_documents").update({ status: "ready", error_message: reason }).eq("id", documentId);
+  }
 }
 
 /** Reads the files' text and stores it as searchable chunks. Never throws for a bad file: marks it failed. */
@@ -137,7 +161,8 @@ async function readAndStore(ctx: ParentContext, child: ChildRow, documentId: str
 /** Tries reading a failed material again. */
 export async function retryMaterial(ctx: ParentContext, childId: string, documentId: string) {
   const child = await ownChild(ctx, childId);
-  const { data } = await ctx.supabase.from("family_documents").select("id, file_paths").eq("id", documentId).eq("child_id", child.id).maybeSingle();
+  const { data } = await ctx.supabase.from("family_documents").select("id, file_paths, source_url").eq("id", documentId).eq("child_id", child.id).maybeSingle();
+  if (data && !data.file_paths.length && data.source_url) return readLink(ctx, child, data.id, data.source_url);
   if (!data?.file_paths.length) throw new MaterialError("Nothing to read for that material.");
   await ctx.supabase.from("family_documents").update({ status: "processing", error_message: null }).eq("id", data.id);
   await readAndStore(ctx, child, data.id, data.file_paths);

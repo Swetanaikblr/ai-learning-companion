@@ -51,3 +51,31 @@ test("verdicts from the AI", () => {
   assert.deepEqual(parseVerdict('{"verdict": "partly", "feedback": "Good start!", "missing": ["healthy body"]}'), { verdict: "partly", feedback: "Good start!", missing: ["healthy body"] });
   assert.equal(parseVerdict('{"verdict": "maybe"}'), null);
 });
+
+import { isPrivateAddress, planLink, sniffDocument } from "../../src/features/materials/links";
+
+test("links: direct downloads for sharing links, clear reasons for ones that can't be read", () => {
+  const scribd = planLink("https://www.scribd.com/document/748818614/Class-6th-Science-chapter-1");
+  assert.equal(scribd.kind, "unreadable");
+  assert.match(scribd.kind === "unreadable" ? scribd.reason : "", /scribd\.com only shows documents after signing in/);
+  assert.deepEqual(planLink("https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing"), { kind: "download", url: "https://drive.google.com/uc?export=download&id=1AbCdEfGhIjKlMnOp", via: "Google Drive" });
+  assert.deepEqual(planLink("https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit"), { kind: "download", url: "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/export?format=pdf", via: "Google Docs" });
+  assert.equal(planLink("https://drive.google.com/drive/folders/1AbCdEfGhIj").kind, "unreadable");
+  assert.equal(planLink("https://photos.app.goo.gl/abc").kind, "unreadable");
+  const dropbox = planLink("https://www.dropbox.com/s/abc/notes.pdf?dl=0");
+  assert.equal(dropbox.kind === "download" ? new URL(dropbox.url).searchParams.get("dl") : null, "1");
+  assert.equal(planLink("https://school.example.org/notes/ch1.pdf").kind, "download");
+  assert.equal(planLink("ftp://x.org/a.pdf").kind, "unreadable");
+  assert.equal(planLink("not a link").kind, "unreadable");
+});
+
+test("private network addresses are never fetched", () => {
+  for (const ip of ["127.0.0.1", "10.1.2.3", "172.16.0.5", "192.168.1.5", "169.254.169.254", "100.64.0.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1"]) assert.ok(isPrivateAddress(ip), ip);
+  for (const ip of ["8.8.8.8", "142.250.1.1", "2001:4860:4860::8888"]) assert.ok(!isPrivateAddress(ip), ip);
+});
+
+test("documents are recognised by their first bytes", () => {
+  assert.equal(sniffDocument(new TextEncoder().encode("%PDF-1.7 ..."))?.ext, "pdf");
+  assert.equal(sniffDocument(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))?.ext, "jpg");
+  assert.equal(sniffDocument(new TextEncoder().encode("<!doctype html><html>")), null);
+});

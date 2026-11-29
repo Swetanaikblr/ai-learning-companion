@@ -44,14 +44,14 @@ const materialSchema = z.object({
 });
 
 /** Saves a material and reads its text (can take up to a minute for photos). */
-export async function saveMaterial(childId: string, input: unknown): Promise<Result<{ id: string }>> {
+export async function saveMaterial(childId: string, input: unknown): Promise<Result<{ id: string; readable: boolean; note: string | null }>> {
   try {
     if (!uuid.safeParse(childId).success) throw new MaterialError("Child not found.");
     const parsed = materialSchema.safeParse(input);
     if (!parsed.success) throw new MaterialError(parsed.error.issues[0]?.message ?? "Check the form.");
-    const id = await addMaterial(await requireParent(), childId, { ...parsed.data, kind: parsed.data.kind as never, url: parsed.data.url || null });
+    const saved = await addMaterial(await requireParent(), childId, { ...parsed.data, kind: parsed.data.kind as never, url: parsed.data.url || null });
     revalidatePath(page(childId));
-    return { ok: true, id };
+    return { ok: true, ...saved };
   } catch (error) {
     return failure(error);
   }

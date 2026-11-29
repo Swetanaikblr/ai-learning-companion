@@ -58,6 +58,8 @@ export function MaterialList({ childId, items }: { childId: string; items: Mater
                         ) : (
                           <Badge tone="brand">Reading…</Badge>
                         )
+                      ) : m.error ? (
+                        <Badge tone="warning">AI can&apos;t read this link</Badge>
                       ) : (
                         <Badge>Link only</Badge>
                       )}
@@ -73,9 +75,10 @@ export function MaterialList({ childId, items }: { childId: string; items: Mater
                       ) : null}
                     </div>
                     {m.status === "failed" && m.error ? <p className="mt-1 text-xs text-red-600">{m.error}</p> : null}
+                    {!m.files.length && m.error ? <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{m.error} It won&apos;t appear in Practice or Homework help until the file is uploaded.</p> : null}
                   </div>
                   <div className="flex items-center gap-1">
-                    {m.status === "failed" || m.status === "processing" ? (
+                    {m.status === "failed" || m.status === "processing" || (!m.files.length && m.url) ? (
                       <Button variant="ghost" size="sm" disabled={pending} onClick={() => act(() => retryReading(childId, m.id))}>
                         {pending ? <Spinner className="h-3.5 w-3.5" /> : <RefreshCw className="h-3.5 w-3.5" />} Read again
                       </Button>

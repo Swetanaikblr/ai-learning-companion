@@ -101,7 +101,7 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
       } else {
         if (!url.trim()) throw new Error("Paste the link.");
         uploaded = [];
-        setBusy("Saving…");
+        setBusy("Opening the link and reading it…");
       }
       const res = await saveMaterial(childId, {
         title: title || (mode === "link" ? url : "Study material"),
@@ -114,7 +114,14 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
         files: uploaded,
       });
       if (!res.ok) throw new Error(res.error);
-      setDone(mode === "link" ? "Link saved." : `Saved. The AI can now use it when ${childName} asks for homework help, and you can include it in tests.`);
+      if (mode === "link" && !res.readable) {
+        // Saved as a link, but the AI can't read it: say why (e.g. Scribd needs sign-in).
+        setError(`Link saved, but the AI can't read it. ${res.note ?? "Upload the file instead."}`);
+      } else if (!res.readable) {
+        setError(res.note ?? "Saved, but the text couldn't be read. Try a clearer file.");
+      } else {
+        setDone(`${mode === "link" ? "Read from the link and saved." : "Saved."} The AI can now use it in ${childName}'s Homework help and Practice, and you can include it in tests.`);
+      }
       reset();
       router.refresh();
     } catch (e) {
@@ -146,7 +153,7 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
           {files.length > 1 ? <p className="mt-1 text-xs">{files.length} files chosen</p> : null}
         </div>
       ) : (
-        <Field label="Link" htmlFor="m-url" hint="For example a reference book's page, or an online PDF the school shared.">
+        <Field label="Link" htmlFor="m-url" hint="The AI can read Google Drive and Google Docs files shared as “Anyone with the link”, Dropbox links, and links straight to a PDF or photo. Sites that need signing in (like Scribd) can't be read: download the file and upload it instead.">
           <Input id="m-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" disabled={Boolean(busy)} />
         </Field>
       )}
@@ -209,7 +216,7 @@ export function MaterialForm({ childId, childName, subjects, collections }: Prop
       {done ? <Alert tone="success">{done}</Alert> : null}
       <div className="flex items-center gap-3">
         <Button onClick={() => void submit()} disabled={Boolean(busy) || (mode === "files" ? !files.length : !url.trim())}>
-          {busy ? <Spinner className="h-4 w-4" /> : mode === "files" ? <FileUp className="h-4 w-4" /> : <Link2 className="h-4 w-4" />} {busy ?? (mode === "files" ? "Upload and read" : "Save link")}
+          {busy ? <Spinner className="h-4 w-4" /> : mode === "files" ? <FileUp className="h-4 w-4" /> : <Link2 className="h-4 w-4" />} {busy ?? (mode === "files" ? "Upload and read" : "Save and read link")}
         </Button>
       </div>
     </div>
