@@ -13,7 +13,7 @@ const MOODS = [
   { key: "study", title: "Study", hint: "Read & learn a chapter", emoji: "📚", href: "/kids/study", tone: "from-sky-50 to-indigo-50 border-indigo-100" },
   { key: "quiz", title: "Quiz", hint: "Test what you learned", emoji: "❓", href: "/kids/quiz", tone: "from-violet-50 to-purple-50 border-violet-100" },
   { key: "tests", title: "Tests", hint: "Exams from Mum & Dad", emoji: "📝", href: "/kids/tests", tone: "from-amber-50 to-yellow-50 border-amber-100" },
-  { key: "draw", title: "Draw", hint: "Freehand sketchpad", emoji: "🎨", href: null, tone: "from-violet-50 to-fuchsia-50 border-violet-100" },
+  { key: "draw", title: "Draw", hint: "Freehand sketchpad", emoji: "🎨", href: "/kids/draw", tone: "from-violet-50 to-fuchsia-50 border-violet-100" },
   { key: "watch", title: "Watch", hint: "Approved videos", emoji: "▶️", href: "/kids/watch", tone: "from-rose-50 to-pink-50 border-rose-100" },
   { key: "move", title: "Move", hint: "5-min stretch break", emoji: "🤸", href: "/kids/move", tone: "from-emerald-50 to-teal-50 border-emerald-100" },
   { key: "guide", title: "Ask Guide", hint: "Step-by-step help", emoji: "🧭", href: "/kids/tutor?mode=study&guide=1", tone: "from-amber-50 to-orange-50 border-amber-100" },

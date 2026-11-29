@@ -49,7 +49,13 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
     .maybeSingle();
   if (!child) return <NotFound />;
 
-  const [{ summary: s, companionName }, report] = await Promise.all([loadProgress(ctx, child.id, days), getChildChatReport(ctx.supabase, child.id)]);
+  const [{ summary: s, companionName }, report, { data: drawingRows }] = await Promise.all([
+    loadProgress(ctx, child.id, days),
+    getChildChatReport(ctx.supabase, child.id),
+    ctx.supabase.from("media_assets").select("id, title, storage_path, updated_at").eq("child_id", child.id).eq("kind", "drawing").order("updated_at", { ascending: false }).limit(8),
+  ]);
+  const { data: drawingUrls } = drawingRows?.length ? await ctx.supabase.storage.from("family-files").createSignedUrls(drawingRows.map((d) => d.storage_path), 3600) : { data: [] };
+  const drawings = (drawingRows ?? []).map((d, i) => ({ id: d.id, title: d.title ?? "Drawing", url: drawingUrls?.[i]?.signedUrl ?? "", updatedAt: d.updated_at })).filter((d) => d.url);
   const name = child.display_name || child.first_name;
   const dayLabel = (key: string) => {
     const d = new Date(`${key}T12:00:00`);
@@ -230,6 +236,30 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
           </CardContent>
         </Card>
       </div>
+
+      {drawings.length ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{name}&apos;s drawings</CardTitle>
+            <CardDescription>The latest pictures saved in the Sketchpad.</CardDescription>
+          </CardHeader>
+          <CardContent className="p-5">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {drawings.map((d) => (
+                <li key={d.id}>
+                  <a href={d.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-border hover:shadow-md">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL from private storage */}
+                    <img src={d.url} alt={d.title} className="aspect-[16/10] w-full bg-white object-cover" />
+                  </a>
+                  <p className="mt-1 truncate text-xs text-muted-foreground">
+                    {d.title} · {new Date(d.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: ctx.family.timezone || "Asia/Kolkata" })}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <ChatReport name={name} companionName={companionName} report={report} />
     </div>
