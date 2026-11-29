@@ -40,7 +40,7 @@ async function lookUp(id: string): Promise<FoundVideo | null> {
 }
 
 /** Topic search on YouTube: safe search, embeddable videos only, with durations. */
-async function search(query: string): Promise<FoundVideo[]> {
+export async function searchYouTube(query: string): Promise<FoundVideo[]> {
   const key = getServerEnv().YOUTUBE_API_KEY;
   if (!key) throw new VideoError("Topic search needs a YouTube key. You can still paste a YouTube link.", "no-key");
   const params = new URLSearchParams({ part: "snippet", type: "video", maxResults: "15", q: query, safeSearch: "strict", videoEmbeddable: "true", regionCode: "IN", relevanceLanguage: "en" });
@@ -81,7 +81,7 @@ export async function findVideos(ctx: ParentContext, childId: string, input: str
     if (!one) throw new VideoError("That video can't be shown here (it may be private, removed or not allowed in other apps).", "not-found");
     videos = [one];
   } else {
-    videos = await search(text.slice(0, 120));
+    videos = await searchYouTube(text.slice(0, 120));
   }
   const { data: have } = await ctx.supabase.from("child_videos").select("youtube_id").eq("child_id", child.id).in("youtube_id", videos.map((v) => v.youtubeId));
   const added = new Set((have ?? []).map((h) => h.youtube_id));
