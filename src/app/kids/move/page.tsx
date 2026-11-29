@@ -3,13 +3,13 @@ import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { StretchBreak } from "@/features/companion/components/stretch-break";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Move" };
 
 async function Move() {
-  const { child } = await requireKidSession();
+  const { child } = await requireKidApp("move");
   const { data: prefs } = await createAdminClient().from("child_preferences").select("companion_name, companion_voice, companion_voice_gender").eq("child_id", child.id).maybeSingle();
   return (
     <main className="mx-auto w-full max-w-2xl px-4 py-6 sm:py-8">

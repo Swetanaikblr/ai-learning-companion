@@ -5,13 +5,13 @@ import { CHILD_SESSION_COOKIE, type ChildSessionPayload } from "@/lib/auth/kids-
 import { verifyToken } from "@/lib/auth/signed-token";
 
 /** Parent-only areas: require a Supabase session. */
-const PARENT_PREFIXES = ["/dashboard", "/children", "/learn", "/progress", "/tests", "/videos", "/materials", "/settings", "/onboarding"];
+const PARENT_PREFIXES = ["/dashboard", "/children", "/learn", "/progress", "/tests", "/videos", "/materials", "/apps", "/settings", "/onboarding"];
 /** Platform admin area: requires a session here; admin rights are checked by every page and action. */
 const ADMIN_PREFIXES = ["/admin"];
 /** Pages for signed-out visitors: signed-in parents go to the dashboard. */
 const GUEST_ONLY = ["/login", "/signup"];
 /** Child-only areas: require a valid Kids-mode session cookie. */
-const CHILD_PREFIXES = ["/kids/home", "/kids/tutor", "/kids/watch", "/kids/move", "/kids/study", "/kids/quiz", "/kids/tests", "/kids/draw", "/kids/practice"];
+const CHILD_PREFIXES = ["/kids/home", "/kids/tutor", "/kids/watch", "/kids/move", "/kids/study", "/kids/quiz", "/kids/tests", "/kids/draw", "/kids/practice", "/kids/game"];
 
 const matches = (path: string, prefixes: string[]) =>
   prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { QuizPlayer } from "@/features/quiz/components/quiz-player";
 import { getQuizForChild } from "@/features/quiz/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,7 +11,7 @@ export const metadata = { title: "Quiz" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function Play({ params }: PageProps<"/kids/quiz/[quizId]">) {
-  const [{ child }, { quizId }] = await Promise.all([requireKidSession(), params]);
+  const [{ child }, { quizId }] = await Promise.all([requireKidApp("quiz"), params]);
   const [quiz, { data: prefs }] = await Promise.all([
     UUID.test(quizId) ? getQuizForChild(child, quizId) : null,
     createAdminClient().from("child_preferences").select("companion_voice, companion_voice_gender").eq("child_id", child.id).maybeSingle(),

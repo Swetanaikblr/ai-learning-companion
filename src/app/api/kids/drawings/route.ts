@@ -1,4 +1,4 @@
-import { getKidSession } from "@/features/kids/session";
+import { kidAppSession } from "@/features/kids/settings";
 import { DrawingError, MAX_DRAWING_BYTES, deleteDrawing, listDrawings, saveDrawing } from "@/features/draw/server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -6,8 +6,9 @@ const fail = (message: string, status: number) => Response.json({ error: message
 
 /** The child's saved drawings (short-lived image links). */
 export async function GET() {
-  const session = await getKidSession();
+  const { session, off } = await kidAppSession("draw");
   if (!session) return fail("Please pick your profile again.", 401);
+  if (off) return fail("A grown-up has switched this off.", 403);
   return Response.json({ drawings: await listDrawings(session.child) }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -16,8 +17,9 @@ export async function GET() {
  * child's drawings; ?title= names it. Returns the id and the gallery.
  */
 export async function POST(request: Request) {
-  const session = await getKidSession();
+  const { session, off } = await kidAppSession("draw");
   if (!session) return fail("Please pick your profile again.", 401);
+  if (off) return fail("A grown-up has switched this off.", 403);
   const url = new URL(request.url);
   const id = url.searchParams.get("id");
   if (id && !UUID.test(id)) return fail("Not found.", 404);
@@ -33,8 +35,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const session = await getKidSession();
+  const { session, off } = await kidAppSession("draw");
   if (!session) return fail("Please pick your profile again.", 401);
+  if (off) return fail("A grown-up has switched this off.", 403);
   const id = new URL(request.url).searchParams.get("id") ?? "";
   if (!UUID.test(id)) return fail("Not found.", 404);
   try {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { listChildExams } from "@/features/tests/exam";
 import { UsageTracker } from "@/features/usage/usage-tracker";
 
@@ -17,7 +17,7 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 async function Tests() {
-  const { child } = await requireKidSession();
+  const { child } = await requireKidApp("tests");
   const exams = await listChildExams(child);
   const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: child.families?.timezone || "Asia/Kolkata" });
   const upcoming = exams.filter((e) => e.stage !== "marked").reverse();

@@ -60,6 +60,9 @@ async function ChildProfile({ params, searchParams }: PageProps<"/children/[chil
           <Link href={`/children/${child.id}/materials`} className={buttonVariants({ variant: "secondary" })}>
             📄 Materials
           </Link>
+          <Link href={`/children/${child.id}/apps`} className={buttonVariants({ variant: "secondary" })}>
+            🎛️ Apps & limits
+          </Link>
           <Link href={`/children/${child.id}/tests`} className={buttonVariants({ variant: "secondary" })}>
             📝 Tests
           </Link>

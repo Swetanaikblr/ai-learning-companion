@@ -23,6 +23,8 @@ interface Props {
   language: string;
   sets: PracticeSet[];
   recent: { id: string; title: string; asked: number; correct: number; partly: number; created_at: string }[];
+  /** Materials saved only as links the AI couldn't read. */
+  linksOnly?: number;
 }
 type Verdict = "correct" | "partly" | "wrong";
 interface Checked {
@@ -36,7 +38,7 @@ const noSubscribe = () => () => {};
 const PRAISE: Record<Verdict, string> = { correct: "✅ Well done!", partly: "🟡 Almost there!", wrong: "💪 Let's learn this one" };
 
 /** Oral practice: the companion asks questions from the teacher's notes, the child answers aloud, and the answer is checked against the notes. */
-export function PracticeRoom({ childName, companionName, voice, voiceGender, language, sets, recent }: Props) {
+export function PracticeRoom({ childName, companionName, voice, voiceGender, language, sets, recent, linksOnly = 0 }: Props) {
   const [chosen, setChosen] = useState<string[]>([]);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<{ key: string; q: string }[]>([]);
@@ -223,7 +225,11 @@ export function PracticeRoom({ childName, companionName, voice, voiceGender, lan
                 📝
               </p>
               <p className="mt-2 font-semibold">No notes to practise yet</p>
-              <p className="text-sm text-slate-500">Ask a grown-up to add your school notes in Study materials.</p>
+              <p className="text-sm text-slate-500">
+                {linksOnly
+                  ? `Your grown-up saved ${linksOnly === 1 ? "a link" : `${linksOnly} links`}, but I can't open ${linksOnly === 1 ? "it" : "them"}. Ask them to upload the notes as a PDF or photos in Study materials, and I'll make questions from them!`
+                  : "Ask a grown-up to add your school notes (a PDF or photos of your notebook) in Study materials."}
+              </p>
             </div>
           )}
           {sets.length ? (

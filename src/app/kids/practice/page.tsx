@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { PracticeRoom } from "@/features/materials/components/practice-room";
 import { listPracticeSets } from "@/features/materials/practice-server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -8,8 +8,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const metadata = { title: "Practice" };
 
 async function Practice() {
-  const { child } = await requireKidSession();
-  const [{ sets, recent }, { data: prefs }] = await Promise.all([
+  const { child } = await requireKidApp("practice");
+  const [{ sets, recent, linksOnly }, { data: prefs }] = await Promise.all([
     listPracticeSets(child),
     createAdminClient().from("child_preferences").select("companion_name, companion_voice, companion_voice_gender, preferred_language").eq("child_id", child.id).maybeSingle(),
   ]);
@@ -22,6 +22,7 @@ async function Practice() {
       language={prefs?.preferred_language ?? "en"}
       sets={sets}
       recent={recent}
+      linksOnly={linksOnly}
     />
   );
 }

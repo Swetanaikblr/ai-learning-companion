@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getKidSession } from "@/features/kids/session";
+import { kidAppSession } from "@/features/kids/settings";
 import { PracticeError, checkAnswer, startPractice } from "@/features/materials/practice-server";
 import { TUTOR_MESSAGES } from "@/features/tutor/prompt";
 import { isTutorConfigured } from "@/features/tutor/service";
@@ -23,8 +23,9 @@ const fail = (message: string, status: number) => Response.json({ error: message
 
 /** Oral practice from the child's study materials: start a round, then check each spoken answer. */
 export async function POST(request: Request) {
-  const session = await getKidSession();
+  const { session, off } = await kidAppSession("practice");
   if (!session) return fail("Please pick your profile again.", 401);
+  if (off) return fail("A grown-up has switched this off.", 403);
   if (!isTutorConfigured()) return fail(TUTOR_MESSAGES.notSetUp, 503);
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail("Invalid request.", 400);

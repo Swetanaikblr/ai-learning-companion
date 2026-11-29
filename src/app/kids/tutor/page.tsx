@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { requireKidSession } from "@/features/kids/session";
+import { getKidSettings } from "@/features/kids/settings";
+import { redirect } from "next/navigation";
 import { UsageTracker } from "@/features/usage/usage-tracker";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { TutorChat, type ChatMessage } from "@/features/tutor/components/tutor-chat";
@@ -15,6 +17,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
   const [{ child }, query] = await Promise.all([requireKidSession(), searchParams]);
+  // Homework help (study mode) can be switched off by a parent; friend chat stays.
+  if (query.mode === "study" && (await getKidSettings(child)).disabledApps.includes("homework")) redirect("/kids/home?off=homework");
   const requested = typeof query.c === "string" && UUID.test(query.c) ? query.c : null;
 
   const [profile, conversations, conversation, { data: prefs }] = await Promise.all([

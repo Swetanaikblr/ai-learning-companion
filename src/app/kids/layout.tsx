@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { BreakReminders } from "@/features/kids/components/break-reminders";
 import { ExamAlarm } from "@/features/tests/components/exam-alarm";
 
 export const metadata: Metadata = { title: "Kids mode", robots: { index: false } };
@@ -11,6 +12,7 @@ export default function KidsLayout({ children }: { children: ReactNode }) {
       {/* Rings when a scheduled exam is due (reads the current path, so it streams in). */}
       <Suspense>
         <ExamAlarm />
+        <BreakReminders />
       </Suspense>
     </div>
   );

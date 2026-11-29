@@ -3,7 +3,7 @@ import { getKidSession } from "@/features/kids/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/types/database";
 
-const MODULES = ["home", "chat", "study", "quiz", "watch", "move", "test", "draw", "practice"] as const;
+const MODULES = ["home", "chat", "study", "quiz", "watch", "move", "test", "draw", "practice", "game"] as const;
 
 const body = z.object({
   id: z.uuid(),

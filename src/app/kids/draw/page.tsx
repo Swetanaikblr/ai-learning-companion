@@ -2,12 +2,12 @@ import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { Sketchpad } from "@/features/draw/components/sketchpad";
 import { listDrawings } from "@/features/draw/server";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 
 export const metadata = { title: "Sketchpad" };
 
 async function Draw() {
-  const { child } = await requireKidSession();
+  const { child } = await requireKidApp("draw");
   const drawings = await listDrawings(child);
   return <Sketchpad childName={child.display_name || child.first_name} initial={drawings} />;
 }

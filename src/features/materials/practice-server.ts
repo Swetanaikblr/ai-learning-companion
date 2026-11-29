@@ -51,7 +51,9 @@ export async function listPracticeSets(child: ChildRow) {
     .filter((d) => d.file_paths.length && PRACTICE_KINDS.includes(d.document_type))
     .map((d) => ({ id: d.id, title: d.title, collection: d.collection, questions: Array.isArray(d.qa) ? d.qa.length : null }))
     .filter((d) => d.questions !== 0);
-  return { sets, recent: (attempts ?? []).filter((a) => a.asked > 0) };
+  // Links the AI couldn't read (e.g. Scribd), so the empty screen can say why.
+  const linksOnly = (docs ?? []).filter((d) => !d.file_paths.length).length;
+  return { sets, recent: (attempts ?? []).filter((a) => a.asked > 0), linksOnly };
 }
 
 /** Starts a round: up to ROUND_SIZE questions from the chosen materials (no answers). */

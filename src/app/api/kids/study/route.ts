@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { getKidSession } from "@/features/kids/session";
+import { kidAppSession } from "@/features/kids/settings";
 import { parseAssessment, type Assessment } from "@/features/study/pages";
 import { buildAssessPrompt, buildExplainPrompt, pageTurn } from "@/features/study/prompts";
 import { getStudyChapter } from "@/features/study/server";
@@ -34,8 +34,9 @@ const fail = (message: string, status: number) => Response.json({ error: message
  * Both are saved as a 'revision' conversation so parents see the session.
  */
 export async function POST(request: Request) {
-  const session = await getKidSession();
+  const { session, off } = await kidAppSession("study");
   if (!session) return fail("Please pick your profile again.", 401);
+  if (off) return fail("A grown-up has switched this off.", 403);
   if (!isTutorConfigured()) return fail(TUTOR_MESSAGES.notSetUp, 503);
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid request.", 400);

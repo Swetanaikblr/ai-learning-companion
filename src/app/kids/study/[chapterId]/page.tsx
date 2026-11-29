@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { StudySession } from "@/features/study/components/study-session";
 import { getStudyChapter } from "@/features/study/server";
 import { isTutorConfigured } from "@/features/tutor/service";
@@ -12,7 +12,7 @@ export const metadata = { title: "Study session" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function Session({ params }: PageProps<"/kids/study/[chapterId]">) {
-  const [{ child }, { chapterId }] = await Promise.all([requireKidSession(), params]);
+  const [{ child }, { chapterId }] = await Promise.all([requireKidApp("study"), params]);
   const [chapter, { data: prefs }] = await Promise.all([
     UUID.test(chapterId) ? getStudyChapter(child, chapterId) : null,
     createAdminClient()

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { QuizPicker } from "@/features/quiz/components/quiz-picker";
 import { recentQuizResults, recentlyStudied } from "@/features/quiz/server";
 import { listStudyChapters } from "@/features/study/server";
@@ -11,7 +11,7 @@ import { UsageTracker } from "@/features/usage/usage-tracker";
 export const metadata = { title: "Quiz" };
 
 async function Quizzes() {
-  const { child } = await requireKidSession();
+  const { child } = await requireKidApp("quiz");
   const [subjects, studied, results] = await Promise.all([listStudyChapters(child), recentlyStudied(child), recentQuizResults(child)]);
   const label = new Map(subjects.flatMap((s) => s.chapters.map((c) => [c.id, { label: `Ch ${c.chapter_number}: ${c.title}`, subject: s.name }] as const)));
   const suggested = studied

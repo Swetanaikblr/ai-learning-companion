@@ -255,6 +255,12 @@ export type Database = {
       }
       child_preferences: {
         Row: {
+          disabled_apps: string[]
+          exercise_reminder_minutes: number | null
+          game_lock_minutes: number
+          game_minutes: number
+          reminder_sound: boolean
+          water_reminder_minutes: number | null
           break_interval_minutes: number
           child_id: string
           companion_name: string
@@ -278,6 +284,12 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          disabled_apps?: string[]
+          exercise_reminder_minutes?: number | null
+          game_lock_minutes?: number
+          game_minutes?: number
+          reminder_sound?: boolean
+          water_reminder_minutes?: number | null
           break_interval_minutes?: number
           child_id: string
           companion_name?: string
@@ -301,6 +313,12 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          disabled_apps?: string[]
+          exercise_reminder_minutes?: number | null
+          game_lock_minutes?: number
+          game_minutes?: number
+          reminder_sound?: boolean
+          water_reminder_minutes?: number | null
           break_interval_minutes?: number
           child_id?: string
           companion_name?: string
@@ -793,6 +811,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      game_allowance: {
+        Row: {
+          child_id: string
+          last_beat_at: string | null
+          locked_until: string | null
+          played_seconds: number
+          updated_at: string
+        }
+        Insert: {
+          child_id: string
+          last_beat_at?: string | null
+          locked_until?: string | null
+          played_seconds?: number
+          updated_at?: string
+        }
+        Update: {
+          child_id?: string
+          last_beat_at?: string | null
+          locked_until?: string | null
+          played_seconds?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
       health_reminder_events: {
         Row: {

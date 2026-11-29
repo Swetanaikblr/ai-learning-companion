@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { ExamRoom } from "@/features/tests/components/exam-room";
 import { getExam } from "@/features/tests/exam";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -11,7 +11,7 @@ export const metadata = { title: "Test" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function Exam({ params }: PageProps<"/kids/tests/[testId]">) {
-  const [{ child }, { testId }] = await Promise.all([requireKidSession(), params]);
+  const [{ child }, { testId }] = await Promise.all([requireKidApp("tests"), params]);
   const [exam, { data: prefs }] = await Promise.all([
     UUID.test(testId) ? getExam(child, testId).catch(() => null) : null,
     createAdminClient().from("child_preferences").select("companion_name, companion_voice, companion_voice_gender, preferred_language").eq("child_id", child.id).maybeSingle(),

@@ -99,3 +99,22 @@ export function playAlarm(seconds = 6) {
     master.disconnect();
   };
 }
+
+/** A friendly two-tone "bee-boop" for reminders. */
+export function playBeep() {
+  const ctx = audio();
+  if (!ctx) return;
+  [[880, 0], [1320, 0.18]].forEach(([freq, delay]) => {
+    const at = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = freq;
+    amp.gain.setValueAtTime(0, at);
+    amp.gain.linearRampToValueAtTime(0.25, at + 0.02);
+    amp.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
+    osc.connect(amp).connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + 0.4);
+  });
+}

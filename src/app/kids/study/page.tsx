@@ -2,14 +2,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { UsageTracker } from "@/features/usage/usage-tracker";
 import { listStudyChapters } from "@/features/study/server";
 
 export const metadata = { title: "Study" };
 
 async function Chapters() {
-  const { child } = await requireKidSession();
+  const { child } = await requireKidApp("study");
   const subjects = await listStudyChapters(child);
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">

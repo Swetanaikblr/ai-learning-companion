@@ -3,14 +3,14 @@ import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { VideoShelf, type ShelfVideo } from "@/features/companion/components/video-shelf";
-import { requireKidSession } from "@/features/kids/session";
+import { requireKidApp } from "@/features/kids/settings";
 import { UsageTracker } from "@/features/usage/usage-tracker";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Watch" };
 
 async function Watch() {
-  const { child } = await requireKidSession();
+  const { child } = await requireKidApp("watch");
   const admin = createAdminClient();
   // Class videos (minus any a parent unticked) and the parent's own picks and uploads that are ticked.
   const [{ data }, { data: hidden }, { data: own }] = await Promise.all([

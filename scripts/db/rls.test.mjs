@@ -701,4 +701,31 @@ describe("child onboarding and PIN access", () => {
     });
     await asUser(db, PARENT_B, async () => assert.equal(await count("select * from public.practice_attempts where child_id = $1", [AARAV]), 0));
   });
+
+  test("apps & limits: parents switch apps and set limits; the child can't unlock games; other families see nothing", async () => {
+    await asUser(db, PARENT_A, async () => {
+      await db.query("update public.child_preferences set disabled_apps = '{watch,game}', water_reminder_minutes = 45, exercise_reminder_minutes = null, game_minutes = 20, game_lock_minutes = 120 where child_id = $1", [AARAV]);
+      await rejects(db.query("update public.child_preferences set disabled_apps = '{hacking}' where child_id = $1", [AARAV]), /disabled_apps/);
+      await rejects(db.query("update public.child_preferences set game_minutes = 1 where child_id = $1", [AARAV]), /game_minutes/);
+      const [p] = await rows("select disabled_apps, water_reminder_minutes, exercise_reminder_minutes, game_minutes from public.child_preferences where child_id = $1", [AARAV]);
+      assert.deepEqual({ ...p }, { disabled_apps: ["watch", "game"], water_reminder_minutes: 45, exercise_reminder_minutes: null, game_minutes: 20 });
+    });
+    await asUser(db, null, async () => {
+      await db.query("insert into public.game_allowance (child_id, played_seconds, locked_until) values ($1, 0, now() + interval '2 hours')", [AARAV]);
+      await db.query("insert into public.app_usage (id, child_id, module, active_seconds) values (gen_random_uuid(), $1, 'game', 30)", [AARAV]);
+    }, { role: "service_role" });
+    await asUser(db, CHILD_A_USER, async () => {
+      await db.query("update public.game_allowance set locked_until = null where child_id = $1", [AARAV]).catch(() => null);
+    });
+    await asUser(db, PARENT_A, async () => {
+      const [g] = await rows("select locked_until is not null as locked from public.game_allowance where child_id = $1", [AARAV]);
+      assert.equal(g.locked, true, "a child can't unlock games");
+      await db.query("update public.game_allowance set locked_until = null, played_seconds = 0 where child_id = $1", [AARAV]);
+      const [g2] = await rows("select locked_until is null as open from public.game_allowance where child_id = $1", [AARAV]);
+      assert.equal(g2.open, true, "a parent can unlock");
+    });
+    await asUser(db, PARENT_B, async () => {
+      assert.equal(await count("select * from public.game_allowance where child_id = $1", [AARAV]), 0);
+    });
+  });
 });
