@@ -66,7 +66,7 @@ export function paperSource(chapters: { number: number; title: string; pages: St
     .join("\n");
 }
 
-export function buildPaperPrompt(opts: { grade: number; board: string; subject: string; chapters: string[]; total: number; minutes: number; slots: Slot[] }) {
+export function buildPaperPrompt(opts: { grade: number; board: string; subject: string; chapters: string[]; total: number; minutes: number; slots: Slot[]; withMaterials?: boolean }) {
   const lines = opts.slots.map((s) =>
     `Q${s.n} (Section ${s.section}, ${s.marks} mark${s.marks === 1 ? "" : "s"}): ${
       s.kind === "objective" ? 'one-mark objective question: "mcq" (4 options), "fill_blank" (use ____ for the blank) or "true_false"' : s.kind === "short" ? '"short" answer question' : '"long" answer question'
@@ -79,6 +79,9 @@ export function buildPaperPrompt(opts: { grade: number; board: string; subject: 
     "",
     "Rules:",
     "- Everything must come from the given chapters, in the style of a CBSE school exam. Cover all chosen chapters fairly and the most important ideas; no trivia, figure numbers or page numbers.",
+    ...(opts.withMaterials
+      ? ["- <school_materials> holds the student's own school notes, worksheets or test portion, added by their parent. Use them too: about half the questions should follow what the school notes emphasise (their definitions, examples and question styles), as long as they fit the chapters."]
+      : []),
     "- Section A: mix question types; MCQs have exactly 4 options and one correct answer. Section B: \"define/explain/give reasons/differences\" style, answerable in a few lines for 2-3 marks. Section C: questions needing a fuller answer (explain with examples, describe a process, compare), right for 5 marks.",
     "- Clear, simple language for the class. No questions that need a diagram to be drawn.",
     "- For every question give a model answer (what a full-marks answer contains) and a marking rubric: key points with marks that add up to the question's marks.",

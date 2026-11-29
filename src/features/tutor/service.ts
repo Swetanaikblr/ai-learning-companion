@@ -2,6 +2,7 @@ import "server-only";
 import { getCompanionState } from "@/features/companion/server";
 import { classifyMessage, type Classification } from "@/features/companion/topics";
 import { searchContent } from "@/features/content/retrieval";
+import { findFamilyNotes } from "@/features/materials/search";
 import { isChatConfigured, streamChat, type ChatTurn } from "@/lib/ai/chat";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/types/database";
@@ -294,14 +295,17 @@ export async function startTutorTurn({ child, question, conversationId, subjectI
   if (saveError) throw new Error(`Could not save the question: ${saveError.message}`);
   if (classification.concern) void notifyParents(child, question, classification, activeConversation.id);
 
-  const [profile, excerpts] = await Promise.all([
+  const [profile, bookExcerpts, notes] = await Promise.all([
     getTutorChild(child),
     // Companion small talk ("Good!", "Tiring") needs no book search; questions use keyword search,
     // which is instant and does not use the embedding provider's rate limit.
     companion && question.trim().split(/\s+/).length < 4
       ? Promise.resolve([] as BookExcerpt[])
       : findBookExcerpts(child, retrievalQuery(question, previousQuestion), subjectId ?? activeConversation.subject_id, companion),
+    // Study help also looks in the child's own materials (school notes, notebook, worksheets).
+    companion ? Promise.resolve([] as BookExcerpt[]) : findFamilyNotes(child, retrievalQuery(question, previousQuestion)),
   ]);
+  const excerpts = [...bookExcerpts, ...notes];
   const book = buildBookExcerpts(excerpts, await findLinkedVideos(child, excerpts));
 
   const messages: ChatTurn[] = [

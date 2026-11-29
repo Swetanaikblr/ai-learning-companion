@@ -616,6 +616,7 @@ export type Database = {
       }
       family_document_chunks: {
         Row: {
+          fts: unknown
           chunk_index: number
           content: string
           created_at: string
@@ -660,6 +661,10 @@ export type Database = {
       }
       family_documents: {
         Row: {
+          collection: string | null
+          file_paths: string[]
+          note: string | null
+          source_url: string | null
           chapter_id: string | null
           child_id: string | null
           created_at: string
@@ -680,6 +685,10 @@ export type Database = {
           uploaded_by: string | null
         }
         Insert: {
+          collection?: string | null
+          file_paths?: string[]
+          note?: string | null
+          source_url?: string | null
           chapter_id?: string | null
           child_id?: string | null
           created_at?: string
@@ -700,6 +709,10 @@ export type Database = {
           uploaded_by?: string | null
         }
         Update: {
+          collection?: string | null
+          file_paths?: string[]
+          note?: string | null
+          source_url?: string | null
           chapter_id?: string | null
           child_id?: string | null
           created_at?: string
@@ -1607,6 +1620,7 @@ export type Database = {
       }
       subjective_tests: {
         Row: {
+          material_ids: string[]
           chapter_id: string | null
           chapter_ids: string[]
           child_id: string
@@ -1629,6 +1643,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          material_ids?: string[]
           chapter_id?: string | null
           chapter_ids?: string[]
           child_id: string
@@ -1651,6 +1666,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          material_ids?: string[]
           chapter_id?: string | null
           chapter_ids?: string[]
           child_id?: string

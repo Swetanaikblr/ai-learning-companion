@@ -3,6 +3,7 @@ import { getStudyChapter, listStudyChapters } from "@/features/study/server";
 import { streamChat } from "@/lib/ai/chat";
 import type { ParentContext } from "@/lib/auth/parent";
 import type { Json } from "@/types/database";
+import { materialText } from "@/features/materials/server";
 import { buildPaperPrompt, marksPlan, paperSource, parsePaper, type Paper, type PaperQuestion } from "./paper";
 import { UPLOAD_MINUTES } from "./marking";
 import type { PaperMeta } from "./pdf";
@@ -38,10 +39,21 @@ export async function listTests(ctx: ParentContext, childId: string) {
 }
 
 /** Asks the AI for a paper that fits the marks plan (one retry). */
-async function writePaper(grade: number, board: string, subject: string, chapters: { number: number; title: string; pages: { page: number; text: string; topics: string[] }[] }[], total: number, minutes: number): Promise<Paper> {
+async function writePaper(
+  grade: number,
+  board: string,
+  subject: string,
+  chapters: { number: number; title: string; pages: { page: number; text: string; topics: string[] }[] }[],
+  total: number,
+  minutes: number,
+  materials: { title: string; text: string }[] = [],
+): Promise<Paper> {
   const slots = marksPlan(total);
-  const system = buildPaperPrompt({ grade, board, subject, chapters: chapters.map((c) => `Ch ${c.number}: ${c.title}`), total, minutes, slots });
-  const content = `<chapters>\n${paperSource(chapters)}\n</chapters>`;
+  const system = buildPaperPrompt({ grade, board, subject, chapters: chapters.map((c) => `Ch ${c.number}: ${c.title}`), total, minutes, slots, withMaterials: materials.length > 0 });
+  // With school materials, the book gets a little less room so the request stays a sensible size.
+  const book = `<chapters>\n${paperSource(chapters, materials.length ? 18_000 : 24_000)}\n</chapters>`;
+  const notes = materials.length ? `\n<school_materials>\n${materials.map((m) => `<material title="${m.title.replace(/"/g, "'")}">\n${m.text}\n</material>`).join("\n")}\n</school_materials>` : "";
+  const content = book + notes;
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await streamChat({ system, messages: [{ role: "user", content }], maxTokens: 16000 });
     const paper = parsePaper(result.text, slots);
@@ -81,6 +93,8 @@ export interface NewTest {
   totalMarks: number;
   minutes: number;
   title?: string;
+  /** Study materials the parent added (school notes, worksheets) to include. */
+  materialIds?: string[];
 }
 
 /** Creates a test and writes its paper. Returns the test id. */
@@ -94,7 +108,8 @@ export async function createTestPaper(ctx: ParentContext, childId: string, input
 
   const chapters = (await Promise.all(chosen.map((c) => getStudyChapter(child, c.id)))).filter((c): c is NonNullable<typeof c> => Boolean(c));
   if (!chapters.length) throw new TestError("Those chapters have no book pages yet.");
-  const paper = await writePaper(child.grade_id ?? 0, child.board, subject.name, chapters, input.totalMarks, input.minutes);
+  const materials = await materialText(ctx, child.id, input.materialIds ?? []);
+  const paper = await writePaper(child.grade_id ?? 0, child.board, subject.name, chapters, input.totalMarks, input.minutes, materials);
 
   const { data: test, error } = await ctx.supabase
     .from("subjective_tests")
@@ -105,6 +120,7 @@ export async function createTestPaper(ctx: ParentContext, childId: string, input
       subject_id: subject.id,
       chapter_id: chosen[0].id,
       chapter_ids: chosen.map((c) => c.id),
+      material_ids: (input.materialIds ?? []).slice(0, 30),
       grade_id: child.grade_id,
       total_marks: input.totalMarks,
       duration_minutes: input.minutes,
@@ -169,7 +185,8 @@ export async function regeneratePaper(ctx: ParentContext, childId: string, testI
   const subject = options.find((s) => s.id === current.test.subject_id);
   const chapters = (await Promise.all(current.test.chapter_ids.map((id) => getStudyChapter(current.child, id)))).filter((c): c is NonNullable<typeof c> => Boolean(c));
   if (!subject || !chapters.length) throw new TestError("Those chapters have no book pages any more.");
-  const paper = await writePaper(current.child.grade_id ?? 0, current.child.board, subject.name, chapters, current.meta.totalMarks, current.meta.minutes);
+  const materials = await materialText(ctx, current.child.id, current.test.material_ids ?? []);
+  const paper = await writePaper(current.child.grade_id ?? 0, current.child.board, subject.name, chapters, current.meta.totalMarks, current.meta.minutes, materials);
   const { error } = await ctx.supabase.from("subjective_questions").delete().eq("test_id", testId);
   if (error) throw new Error(`Could not replace the questions: ${error.message}`);
   await saveQuestions(ctx, testId, current.child.id, paper.questions);

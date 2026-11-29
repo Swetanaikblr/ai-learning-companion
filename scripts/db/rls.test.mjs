@@ -648,4 +648,35 @@ describe("child onboarding and PIN access", () => {
       await rejects(db.query(`insert into public.child_videos (family_id, child_id, kind, youtube_id, title) values ($1, $2, 'youtube', 'aaaaaaaaaaa', 'x')`, [FAMILY_A, AARAV]), /row-level security/);
     });
   });
+
+  test("study materials: parents add files or links; text is searchable; the child reads their own; other families see nothing", async () => {
+    const doc = "9d000000-0000-4000-8000-000000000001";
+    await asUser(db, PARENT_A, async () => {
+      await rejects(db.query(`insert into public.family_documents (family_id, child_id, title) values ($1, $2, 'Empty')`, [FAMILY_A, AARAV]), /has_content/);
+      await rejects(db.query(`insert into public.family_documents (family_id, child_id, title, source_url) values ($1, $2, 'Bad link', 'javascript:alert(1)')`, [FAMILY_A, AARAV]), /source_url_check/);
+      await db.query(`insert into public.family_documents (family_id, child_id, title, source_url, document_type, collection) values ($1, $2, 'Reference book', 'https://example.com/book', 'reference', 'Unit test 1')`, [FAMILY_A, AARAV]);
+      await db.query(
+        `insert into public.family_documents (id, family_id, child_id, title, document_type, collection, file_paths, storage_path, status)
+         values ($1, $2, $3, 'Science notebook', 'homework', 'Unit test 1', '{f/c/materials/x/01.jpg,f/c/materials/x/02.jpg}', 'f/c/materials/x/01.jpg', 'ready')`,
+        [doc, FAMILY_A, AARAV],
+      );
+      // chunks are written by the server only
+      await rejects(db.query(`insert into public.family_document_chunks (document_id, family_id, chunk_index, content) values ($1, $2, 0, 'x')`, [doc, FAMILY_A]), /row-level security|permission denied/);
+    });
+    await asUser(db, null, async () => {
+      await db.query(`insert into public.family_document_chunks (document_id, family_id, chunk_index, content) values ($1, $2, 0, 'Green plants make their food by photosynthesis using sunlight, water and carbon dioxide.'), ($1, $2, 1, 'Rabi crops are sown in winter, like wheat and gram.')`, [doc, FAMILY_A]);
+    }, { role: "service_role" });
+    await asUser(db, PARENT_A, async () => {
+      const found = await rows(`select chunk_index from public.family_document_chunks where document_id = $1 and fts @@ to_tsquery('english', 'photosynthesis | sunlight')`, [doc]);
+      assert.deepEqual(found.map((r) => r.chunk_index), [0], "keyword search finds the matching passage");
+      assert.equal(await count("select * from public.family_documents where child_id = $1 and collection = 'Unit test 1'", [AARAV]), 2);
+    });
+    await asUser(db, CHILD_A_USER, async () => {
+      assert.equal(await count("select * from public.family_document_chunks where document_id = $1", [doc]), 2, "the child reads their own material");
+    });
+    await asUser(db, PARENT_B, async () => {
+      assert.equal(await count("select * from public.family_documents where child_id = $1", [AARAV]), 0);
+      assert.equal(await count("select * from public.family_document_chunks where document_id = $1", [doc]), 0);
+    });
+  });
 });

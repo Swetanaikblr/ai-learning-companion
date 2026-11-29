@@ -8,12 +8,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { listChildren } from "@/features/children/queries";
 import { requireParent } from "@/lib/auth/parent";
 
-export type ChildSection = "progress" | "tests" | "videos";
+export type ChildSection = "progress" | "tests" | "videos" | "materials";
 
 const SECTIONS: Record<ChildSection, { title: string; emoji: string; description: string }> = {
   progress: { title: "Learning dashboard", emoji: "📊", description: "Time spent, questions asked, chapters, quizzes, water and exercise." },
   tests: { title: "Tests", emoji: "📝", description: "AI question papers to print, exam times and marked answers." },
   videos: { title: "Videos", emoji: "🎬", description: "Choose the videos your child can watch." },
+  materials: { title: "Study materials", emoji: "📄", description: "School notes, notebooks, worksheets and reference books for the AI to use." },
 };
 
 /**

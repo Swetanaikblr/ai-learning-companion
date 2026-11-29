@@ -17,14 +17,22 @@ interface SubjectOption {
   chapters: { id: string; chapter_number: number; title: string }[];
 }
 
-/** Subject, chapters, total marks and time: the AI writes the paper from those chapters. */
-export function NewTestForm({ childId, childName, subjects }: { childId: string; childName: string; subjects: SubjectOption[] }) {
+interface MaterialOption {
+  id: string;
+  title: string;
+  subjectId: string | null;
+  collection: string | null;
+}
+
+/** Subject, chapters, total marks and time: the AI writes the paper from those chapters (and any school materials ticked). */
+export function NewTestForm({ childId, childName, subjects, materials = [] }: { childId: string; childName: string; subjects: SubjectOption[]; materials?: MaterialOption[] }) {
   const router = useRouter();
   const [subjectId, setSubjectId] = useState(subjects[0]?.id ?? "");
   const [chapterIds, setChapterIds] = useState<string[]>([]);
   const [totalMarks, setTotalMarks] = useState<number>(20);
   const [minutes, setMinutes] = useState<number>(45);
   const [title, setTitle] = useState("");
+  const [materialIds, setMaterialIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -33,11 +41,15 @@ export function NewTestForm({ childId, childName, subjects }: { childId: string;
   const count = (kind: string, marks?: number) => plan.filter((s) => s.kind === kind && (marks === undefined || s.marks === marks)).length;
 
   const toggle = (id: string) => setChapterIds((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]));
+  // Materials for this subject, or not tied to any subject.
+  const usable = materials.filter((m) => !m.subjectId || m.subjectId === subjectId);
+  const groups = [...new Set(usable.map((m) => m.collection).filter((c): c is string => Boolean(c)))];
+  const toggleMaterial = (id: string) => setMaterialIds((all) => (all.includes(id) ? all.filter((x) => x !== id) : [...all, id]));
 
   const submit = () => {
     setError(null);
     start(async () => {
-      const res = await createTest({ childId, subjectId, chapterIds, totalMarks, minutes, title: title || undefined });
+      const res = await createTest({ childId, subjectId, chapterIds, totalMarks, minutes, title: title || undefined, materialIds: materialIds.filter((id) => usable.some((m) => m.id === id)) });
       if (res.ok) router.push(`/children/${childId}/tests/${res.testId}`);
       else setError(res.error);
     });
@@ -103,6 +115,33 @@ export function NewTestForm({ childId, childName, subjects }: { childId: string;
           <p className="text-sm text-muted-foreground">No chapters with a book yet for this subject.</p>
         )}
       </fieldset>
+
+      {usable.length ? (
+        <fieldset disabled={pending}>
+          <legend className="mb-1 text-sm font-medium">Also use your study materials (optional)</legend>
+          <p className="mb-2 text-xs text-muted-foreground">Tick school notes or worksheets so the questions match what the teacher covered.</p>
+          {groups.length ? (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {groups.map((g) => (
+                <button key={g} type="button" onClick={() => setMaterialIds((all) => [...new Set([...all, ...usable.filter((m) => m.collection === g).map((m) => m.id)])])} className="rounded-full border border-border px-2.5 py-1 text-xs hover:bg-muted">
+                  + All of &ldquo;{g}&rdquo;
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {usable.map((m) => (
+              <label key={m.id} className={cn("flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm", materialIds.includes(m.id) ? "border-brand-500 bg-brand-50 dark:bg-brand-950/40" : "border-border hover:bg-muted")}>
+                <input type="checkbox" checked={materialIds.includes(m.id)} onChange={() => toggleMaterial(m.id)} className="h-4 w-4" />
+                <span className="min-w-0">
+                  <span className="block truncate">📄 {m.title}</span>
+                  {m.collection ? <span className="text-xs text-muted-foreground">{m.collection}</span> : null}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
 
       <Field label="Title (optional)" htmlFor="t-title" hint="Leave empty and the AI will name the paper.">
         <Input id="t-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} disabled={pending} placeholder={`e.g. ${subject?.name ?? "Science"} unit test`} />

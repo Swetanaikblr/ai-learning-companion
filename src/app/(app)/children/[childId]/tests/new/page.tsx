@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import { NewTestForm } from "@/features/tests/components/new-test-form";
+import { materialsForTests } from "@/features/materials/server";
 import { paperOptions } from "@/features/tests/server";
 import { requireParent } from "@/lib/auth/parent";
 
@@ -19,7 +20,7 @@ async function NewTest({ params }: PageProps<"/children/[childId]/tests/new">) {
   const [{ childId }, ctx] = await Promise.all([params, requireParent()]);
   const { data: child } = UUID.test(childId) ? await ctx.supabase.from("child_profiles").select("id, first_name, display_name").eq("id", childId).eq("family_id", ctx.family.id).maybeSingle() : { data: null };
   if (!child) return <EmptyState icon={FileText} title="Child not found" description="This profile isn't part of your family." />;
-  const subjects = await paperOptions(ctx, child.id);
+  const [subjects, materials] = await Promise.all([paperOptions(ctx, child.id), materialsForTests(ctx, child.id)]);
   const name = child.display_name || child.first_name;
   return (
     <div className="flex flex-col gap-6">
@@ -30,7 +31,7 @@ async function NewTest({ params }: PageProps<"/children/[childId]/tests/new">) {
       {subjects.length ? (
         <Card className="max-w-3xl">
           <CardContent className="p-6">
-            <NewTestForm childId={child.id} childName={name} subjects={subjects} />
+            <NewTestForm childId={child.id} childName={name} subjects={subjects} materials={materials} />
           </CardContent>
         </Card>
       ) : (

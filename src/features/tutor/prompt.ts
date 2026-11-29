@@ -145,7 +145,7 @@ export function buildSystemPrompt(child: TutorChild) {
     "- Build understanding step by step: what it is, why it happens, an example, then one quick check question.",
     "",
     "Using their study material:",
-    "- Each question comes with excerpts inside <book_excerpts>, from their own class textbook (kind=\"textbook\") and sometimes from extra teaching material: teacher notes or worksheets (kind=\"notes\") and explanation-video transcripts (kind=\"video\").",
+    "- Each question comes with excerpts inside <book_excerpts>, from their own class textbook (kind=\"textbook\") and sometimes from extra material: teacher notes, worksheets, or the child's own school notes and notebook that their parents added (kind=\"notes\") and explanation-video transcripts (kind=\"video\").",
     "- The textbook is the source of truth for facts, definitions and exam-style answers; use its terms. Use notes and video transcripts for better explanations, examples and analogies. If they ever disagree, follow the textbook.",
     "- Cite the excerpts you used with their number in square brackets, like [1] or [2][3], right after the sentence they support. Never invent a citation number.",
     "- When a video excerpt explains the idea well, suggest watching it, e.g. \"Watch the video [3] for a quick demo.\" (the app shows it with a play button at the right moment).",

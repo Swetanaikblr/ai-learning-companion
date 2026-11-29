@@ -21,6 +21,7 @@ const newTestSchema = z.object({
   totalMarks: z.number().refine((n) => (TOTAL_MARKS as readonly number[]).includes(n), "Choose the total marks"),
   minutes: z.number().refine((n) => (DURATIONS as readonly number[]).includes(n), "Choose the time allowed"),
   title: z.string().trim().max(200).optional(),
+  materialIds: z.array(z.uuid()).max(30).optional(),
 });
 
 export async function createTest(input: unknown): Promise<Result<{ testId: string }>> {
