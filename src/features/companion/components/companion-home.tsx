@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Clock, Lock, Maximize2, MessageSquare, Mic, MicOff, Minimize2, Pencil, SendHorizontal, Square, Users, Volume2, VolumeX } from "lucide-react";
 import { exitKidsMode, renameCompanion, setCompanionVoice, switchProfile } from "@/features/kids/actions";
@@ -117,12 +117,18 @@ export function CompanionHome(props: CompanionHomeProps) {
   );
 
   // ---------------------------------------------------------------- voice in
-  const startListening = useCallback(() => {
+  // Browsers stop listening after a few seconds of silence. In a live session we
+  // quietly start again (the child may be thinking), up to about a minute.
+  const silentRounds = useRef(0);
+  const startListening = useCallback(function listenNow(keepRound = false) {
     stopSpeaking();
     stopListenRef.current();
     setInterim("");
+    if (!keepRound) silentRounds.current = 0;
     let heard = false;
-    stopListenRef.current = listen({
+    let cancelled = false;
+    let fatal = false;
+    const stop = listen({
       lang,
       onStart: () => setStatus("listening"),
       onInterim: (text) => setInterim(text),
@@ -135,11 +141,25 @@ export function CompanionHome(props: CompanionHomeProps) {
         if (error === "not-allowed" || error === "service-not-allowed") setNotice("Please allow the microphone so I can hear you (click the 🔒 or 🎤 icon in the address bar).");
         else if (error === "network") setNotice("I couldn't reach the speech service. You can type instead!");
         else if (error === "unsupported") setNotice("This browser can't listen. Try Chrome or Edge, or type to me!");
+        if (error !== "no-speech" && error !== "aborted") fatal = true;
       },
       onEnd: () => {
-        if (!heard) setStatus((s) => (s === "listening" ? "idle" : s));
+        if (heard || cancelled) return;
+        if (liveRef.current && !fatal && silentRounds.current < 10) {
+          silentRounds.current++;
+          setTimeout(() => {
+            if (!cancelled && liveRef.current) listenNow(true);
+          }, 250);
+          return;
+        }
+        setStatus((s) => (s === "listening" ? "idle" : s));
+        if (liveRef.current && !fatal) setNotice("Still there? Tap the microphone when you want to talk.");
       },
     });
+    stopListenRef.current = () => {
+      cancelled = true;
+      stop();
+    };
   }, [lang]);
 
   // ---------------------------------------------------------------- chat
@@ -229,6 +249,19 @@ export function CompanionHome(props: CompanionHomeProps) {
     };
   }, [companion.language, companion.voiceGender]);
 
+  // Next.js keeps recently visited pages alive in the background. Leaving Kids
+  // home ends any voice session, so coming back never shows a half-stopped one.
+  useLayoutEffect(
+    () => () => {
+      liveRef.current = false;
+      setLive(false);
+      setInterim("");
+      setStatus("idle");
+      setNotice(null);
+    },
+    [],
+  );
+
   // Greet once per sign-in, as soon as the voices are ready.
   const greetedRef = useRef(false);
   useEffect(() => {
@@ -270,7 +303,7 @@ export function CompanionHome(props: CompanionHomeProps) {
     setInterim("");
     setStatus("idle");
   };
-  const toggleMic = () => (status === "listening" ? (stopListenRef.current(), setStatus("idle")) : startListening());
+  const toggleMic = () => (status === "listening" ? (stopListenRef.current(), setStatus("idle")) : (setNotice(null), startListening()));
   const toggleMute = () => {
     const next = !muted;
     mutedRef.current = next;

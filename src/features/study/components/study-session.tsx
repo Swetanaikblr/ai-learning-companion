@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Mic, Pause, Play, RotateCcw, Volume2 } from "lucide-react";
 import { playApplause, playBell } from "@/features/companion/sounds";
@@ -98,6 +98,31 @@ export function StudySession(props: StudySessionProps) {
     asked.current = true;
     say(`Chapter ${chapter.number}, ${chapter.title}! Shall I read it aloud, explain it step by step, or would you like to read it yourself?`);
   }, [stage, voice, say, chapter.number, chapter.title]);
+
+  // Next.js keeps recently visited pages alive in the background. When the child
+  // leaves, reset to the start screen so opening the chapter again always asks
+  // how to study (with "Continue p. N" for where they stopped).
+  useLayoutEffect(
+    () => () => {
+      stopAll();
+      setMode(null);
+      setStage("choose");
+      setIndex(0);
+      setPaused(false);
+      setSentence(-1);
+      setExplanation("");
+      setHeard({ final: "", interim: "" });
+      setAnswer("");
+      setAssessment(null);
+      setBreakLeft(0);
+      setNotice(null);
+      setResumeDismissed(false);
+      asked.current = false;
+      resumeTo.current = null;
+      conversationId.current = null;
+    },
+    [stopAll],
+  );
 
   // ------------------------------------------------------------------ explanations (AI)
   const fetchExplanation = useCallback(
