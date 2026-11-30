@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -35,6 +36,7 @@ async function Materials({ params }: PageProps<"/children/[childId]/materials">)
           School notes, {name}&apos;s notebook, worksheets, test portions and reference books. The AI reads them, uses them in Homework help, and you can include them when writing a test.
         </p>
       </div>
+      <IntroCard guide="materials" audience="parent" />
       <Card>
         <CardHeader>
           <CardTitle>Add material</CardTitle>

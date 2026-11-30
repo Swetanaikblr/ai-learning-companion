@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -89,6 +90,7 @@ async function Dashboard({ params, searchParams }: PageProps<"/children/[childId
           ))}
         </nav>
       </div>
+      <IntroCard guide="dashboard" audience="parent" />
 
       <Card className="border-brand-200 bg-brand-50/50 dark:border-brand-900 dark:bg-brand-950/30">
         <CardContent className="p-5">

@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -35,6 +36,7 @@ async function Tests() {
           <p className="text-sm text-slate-500">Tests Mum or Dad set for you. I&apos;ll ring an alarm when it&apos;s time.</p>
         </div>
       </header>
+      <IntroCard guide="tests" audience="child" storageId={child.id} />
 
       <section className="rounded-3xl bg-white p-5 shadow-sm">
         <h2 className="mb-3 font-bold">Coming up</h2>

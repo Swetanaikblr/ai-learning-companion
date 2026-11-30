@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -31,6 +32,7 @@ async function Videos({ params }: PageProps<"/children/[childId]/videos">) {
         <h1 className="text-2xl font-semibold tracking-tight">{name}&apos;s videos</h1>
         <p className="text-sm text-muted-foreground">Choose exactly what {name} can watch. Only ticked videos appear on the Watch screen in Kids mode.</p>
       </div>
+      <IntroCard guide="videos" audience="parent" />
 
       <Card>
         <CardHeader>

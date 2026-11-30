@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -42,6 +43,7 @@ async function Tests({ params }: PageProps<"/children/[childId]/tests">) {
           <Plus className="h-4 w-4" /> New test
         </Link>
       </div>
+      <IntroCard guide="tests" audience="parent" />
       {tests.length ? (
         <div className="flex flex-col gap-3">
           {tests.map((t) => {

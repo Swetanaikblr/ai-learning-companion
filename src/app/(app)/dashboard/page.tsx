@@ -12,6 +12,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { openKidsMode } from "@/features/children/actions";
 import { RestoreChild } from "@/features/children/components/remove-child";
+import { GettingStarted } from "@/features/guide/components/getting-started";
+import { Tour, TourButton } from "@/features/guide/components/tour";
+import type { ParentContext } from "@/lib/auth/parent";
 import { listChildren } from "@/features/children/queries";
 import { countRecentConcerns } from "@/features/tutor/parent";
 import { requireParent } from "@/lib/auth/parent";
@@ -20,9 +23,10 @@ export const metadata: Metadata = { title: "Dashboard" };
 
 async function FamilyOverview({ searchParams }: PageProps<"/dashboard">) {
   const [ctx, query] = await Promise.all([requireParent(), searchParams]);
-  const [children, { data: removed }] = await Promise.all([
+  const [children, { data: removed }, setup] = await Promise.all([
     listChildren(ctx.supabase, ctx.family.id),
     ctx.supabase.from("child_profiles").select("id, first_name, display_name, deleted_at").eq("family_id", ctx.family.id).not("deleted_at", "is", null).order("deleted_at", { ascending: false }),
+    setupProgress(ctx),
   ]);
   const concerns = await countRecentConcerns(ctx.supabase, children.map((c) => c.id));
   const firstName = ctx.fullName?.split(" ")[0];
@@ -33,12 +37,41 @@ async function FamilyOverview({ searchParams }: PageProps<"/dashboard">) {
         title={firstName ? `Hi ${firstName} 👋` : "Your family"}
         description={ctx.family.name}
         actions={
-          <Link href="/children/new" className={buttonVariants()}>
-            <Plus className="h-4 w-4" /> Add child
-          </Link>
+          <div className="flex items-center gap-3">
+            <TourButton id="parent-home" />
+            <Link href="/children/new" className={buttonVariants()}>
+              <Plus className="h-4 w-4" /> Add child
+            </Link>
+          </div>
         }
       />
 
+      {children.length ? (
+        <GettingStarted
+          steps={[
+            { key: "child", label: "Add your child", hint: "Grade, subjects and timetable.", href: "/children/new", done: children.length > 0 },
+            { key: "pin", label: "Set a PIN for Kids mode", hint: "Open the child's profile, then PIN.", href: children[0] ? `/children/${children[0].id}?tab=access` : "/dashboard", done: children.some((c) => c.hasPin) },
+            { key: "materials", label: "Add school notes", hint: "PDFs or notebook photos, by subject.", href: "/materials", done: setup.materials },
+            { key: "videos", label: "Pick videos", hint: "Search YouTube or paste links, then tick.", href: "/videos", done: setup.videos },
+            { key: "apps", label: "Review apps & limits", hint: "Breaks, screen time, quiet hours, games.", href: "/apps", done: setup.limits },
+            { key: "test", label: "Create a practice test", hint: "The AI writes a paper to print.", href: "/tests", done: setup.tests },
+            { key: "kids", label: "Open Kids mode on your child's device", hint: "Use the button at the bottom of this page.", href: "#kids-mode", done: setup.kidsMode },
+          ]}
+        />
+      ) : null}
+      <Tour
+        id="parent-home"
+        steps={[
+          { target: "checklist", title: "Getting started", body: "Your setup checklist. Each step ticks itself off as you go." },
+          { target: "child-card", title: "Your child", body: "Open a profile to change the grade, subjects, timetable, Echo's voice and the Kids mode PIN." },
+          { target: "nav-progress", title: "Learning dashboard", body: "What your child did: time per subject, questions asked, understanding, quizzes, water, exercise and play." },
+          { target: "nav-tests", title: "Tests", body: "The AI writes a school-style paper from the chapters you pick. Print it, schedule the exam, and the AI marks the handwriting." },
+          { target: "nav-videos", title: "Videos", body: "Choose exactly what your child can watch: search YouTube, paste links or upload your own." },
+          { target: "nav-materials", title: "Study materials", body: "Upload school notes and notebook photos. The AI uses them in study, homework help, oral practice and tests." },
+          { target: "nav-apps", title: "Apps & limits", body: "Switch apps off, set water and exercise reminders, daily screen time, quiet hours and game time." },
+          { target: "kids-mode", title: "Hand over the device", body: "Opens Kids mode on this device. Your child picks their profile and enters their PIN." },
+        ]}
+      />
       {query.removed ? <Alert tone="success" className="mb-4">Profile removed. Nothing was deleted; you can restore it below any time.</Alert> : null}
       {query.password === "updated" ? <Alert tone="success" className="mb-4">Your password has been changed.</Alert> : null}
 
@@ -57,7 +90,7 @@ async function FamilyOverview({ searchParams }: PageProps<"/dashboard">) {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {children.map((child) => (
             <div key={child.id} className="flex flex-col gap-2">
-            <Link href={`/children/${child.id}`} className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+            <Link href={`/children/${child.id}`} data-tour={child === children[0] ? "child-card" : undefined} className="group rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
               <Card className="h-full transition-shadow group-hover:shadow-md">
                 <CardContent className="flex items-start gap-4">
                   <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-3xl dark:bg-brand-950/50" aria-hidden>
@@ -110,7 +143,7 @@ async function FamilyOverview({ searchParams }: PageProps<"/dashboard">) {
                 You can revoke the device any time in Settings.
               </p>
             </div>
-            <form action={openKidsMode}>
+            <form action={openKidsMode} id="kids-mode" data-tour="kids-mode">
               <input type="hidden" name="label" value="Family device" />
               <SubmitButton variant="primary" pendingText="Opening…">Open Kids mode</SubmitButton>
             </form>
@@ -138,4 +171,21 @@ export default function DashboardPage(props: PageProps<"/dashboard">) {
       <FamilyOverview {...props} />
     </Suspense>
   );
+}
+
+/** Which setup steps the family has done (each read with the parent's own access). */
+async function setupProgress(ctx: ParentContext) {
+  const count = async (q: PromiseLike<{ count: number | null }>) => ((await q).count ?? 0) > 0;
+  const [materials, videos, tests, kidsMode, limits] = await Promise.all([
+    count(ctx.supabase.from("family_documents").select("id", { count: "exact", head: true }).eq("family_id", ctx.family.id)),
+    count(ctx.supabase.from("child_videos").select("id", { count: "exact", head: true }).eq("family_id", ctx.family.id)),
+    count(ctx.supabase.from("subjective_tests").select("id", { count: "exact", head: true }).not("generated_at", "is", null)),
+    count(ctx.supabase.from("child_access_devices").select("id", { count: "exact", head: true }).eq("family_id", ctx.family.id)),
+    // Apps & limits reviewed: anything changed from the starting settings.
+    ctx.supabase
+      .from("child_preferences")
+      .select("disabled_apps, exercise_reminder_minutes, water_reminder_minutes, game_minutes, game_lock_minutes, daily_screen_time_limit_minutes, quiet_hours_start")
+      .then(({ data }) => (data ?? []).some((p) => p.disabled_apps.length || p.exercise_reminder_minutes !== 30 || p.water_reminder_minutes !== 30 || p.game_minutes !== 30 || p.game_lock_minutes !== 180 || p.daily_screen_time_limit_minutes || p.quiet_hours_start)),
+  ]);
+  return { materials, videos, tests, kidsMode, limits };
 }

@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -30,6 +31,7 @@ async function Quizzes() {
           <p className="text-sm text-slate-500">Pick a chapter. I&apos;ll make a fresh quiz from your book.</p>
         </div>
       </header>
+      <IntroCard guide="quiz" audience="child" storageId={child.id} />
 
       {results.length ? (
         <section className="mb-6 rounded-3xl bg-white p-4 shadow-sm">

@@ -26,6 +26,7 @@ function NavList({ pathname, onNavigate, variant = "parent" }: NavProps & { path
           <Link
             key={item.href}
             href={item.href}
+            data-tour={`nav${item.href.replace(/\//g, "-")}`}
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(

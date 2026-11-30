@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
@@ -23,7 +24,12 @@ async function Game() {
       </div>
     );
   }
-  return <MemoryMatch remainingSeconds={allowance.remainingSeconds} minutes={settings.gameMinutes} lockMinutes={settings.gameLockMinutes} timeZone={timeZone} />;
+  return (
+    <>
+      <div className="mx-auto w-full max-w-3xl"><IntroCard guide="game" audience="child" storageId={child.id} /></div>
+      <MemoryMatch remainingSeconds={allowance.remainingSeconds} minutes={settings.gameMinutes} lockMinutes={settings.gameLockMinutes} timeZone={timeZone} />
+    </>
+  );
 }
 
 export default function GamePage() {

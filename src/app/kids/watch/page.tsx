@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -64,6 +65,7 @@ async function Watch() {
           <p className="text-sm text-slate-500">Videos picked for you by your grown-ups</p>
         </div>
       </header>
+      <IntroCard guide="watch" audience="child" storageId={child.id} />
       {videos.length ? (
         <VideoShelf videos={videos} />
       ) : (

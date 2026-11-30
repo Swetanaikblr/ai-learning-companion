@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { Sketchpad } from "@/features/draw/components/sketchpad";
@@ -9,7 +10,12 @@ export const metadata = { title: "Sketchpad" };
 async function Draw() {
   const { child } = await requireKidApp("draw");
   const drawings = await listDrawings(child);
-  return <Sketchpad childName={child.display_name || child.first_name} initial={drawings} />;
+  return (
+    <>
+      <div className="mx-auto w-full max-w-7xl"><IntroCard guide="draw" audience="child" storageId={child.id} /></div>
+      <Sketchpad childName={child.display_name || child.first_name} initial={drawings} />
+    </>
+  );
 }
 
 export default function DrawPage() {

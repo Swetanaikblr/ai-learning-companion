@@ -513,7 +513,7 @@ export function CompanionHome(props: CompanionHomeProps) {
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={startLive} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 font-semibold text-white shadow-lg shadow-indigo-200 hover:from-indigo-700 hover:to-violet-700">
+              <button type="button" data-tour="echo-voice" onClick={startLive} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 font-semibold text-white shadow-lg shadow-indigo-200 hover:from-indigo-700 hover:to-violet-700">
                 <Mic className="h-5 w-5" /> Start Live Audio Session
               </button>
             )}
@@ -542,6 +542,7 @@ export function CompanionHome(props: CompanionHomeProps) {
             <label htmlFor="companion-input" className="sr-only">Message {name}</label>
             <input
               id="companion-input"
+              data-tour="echo-type"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={1000}

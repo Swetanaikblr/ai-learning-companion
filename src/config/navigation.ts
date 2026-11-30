@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardList, FileText, Film, SlidersHorizontal, LayoutDashboard, Library, PlayCircle, Search, Settings, Upload, UserPlus, type LucideIcon } from "lucide-react";
+import { BarChart3, ClipboardList, FileText, Film, LifeBuoy, SlidersHorizontal, LayoutDashboard, Library, PlayCircle, Search, Settings, Upload, UserPlus, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   title: string;
@@ -22,6 +22,7 @@ export const appNavigation: NavItem[] = [
   { title: "Apps & limits", href: "/apps", icon: SlidersHorizontal, match: /^\/(apps|children\/[^/]+\/apps)(\/|$)/ },
   { title: "Add child", href: "/children/new", icon: UserPlus },
   { title: "Settings", href: "/settings", icon: Settings },
+  { title: "Help & guide", href: "/help", icon: LifeBuoy },
 ];
 
 /** Navigation for the platform admin area (content repository). */

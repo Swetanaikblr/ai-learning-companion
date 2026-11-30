@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import { Suspense } from "react";
 import { Spinner } from "@/components/ui/spinner";
 import { requireKidApp } from "@/features/kids/settings";
@@ -14,6 +15,8 @@ async function Practice() {
     createAdminClient().from("child_preferences").select("companion_name, companion_voice, companion_voice_gender, preferred_language").eq("child_id", child.id).maybeSingle(),
   ]);
   return (
+    <>
+      <div className="mx-auto w-full max-w-3xl"><IntroCard guide="practice" audience="child" storageId={child.id} /></div>
     <PracticeRoom
       childName={child.display_name || child.first_name}
       companionName={prefs?.companion_name ?? "Echo"}
@@ -24,6 +27,7 @@ async function Practice() {
       recent={recent}
       linksOnly={linksOnly}
     />
+    </>
   );
 }
 

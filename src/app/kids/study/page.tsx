@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft, BookOpen } from "lucide-react";
@@ -26,6 +27,7 @@ async function Chapters() {
           Ask a question instead
         </Link>
       </header>
+      <IntroCard guide="study" audience="child" storageId={child.id} />
 
       {subjects.length ? (
         <div className="flex flex-col gap-6">

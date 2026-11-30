@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -22,6 +23,7 @@ async function Move() {
           <p className="text-sm text-slate-500">A quick break for your body and eyes</p>
         </div>
       </header>
+      <IntroCard guide="move" audience="child" storageId={child.id} />
       <StretchBreak companionName={prefs?.companion_name ?? "Echo"} voice={prefs?.companion_voice ?? null} gender={(prefs?.companion_voice_gender ?? "female") as "female" | "male"} />
     </main>
   );
