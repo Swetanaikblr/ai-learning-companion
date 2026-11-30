@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getKidSession } from "@/features/kids/session";
+import { getKidLock } from "@/features/kids/settings";
 import { MAX_QUESTION_CHARS, TUTOR_MESSAGES } from "@/features/tutor/prompt";
 import { TutorInputError, startTutorTurn } from "@/features/tutor/service";
 
@@ -22,6 +23,8 @@ const fail = (message: string, status: number) => Response.json({ error: message
 export async function POST(request: Request) {
   const session = await getKidSession();
   if (!session) return fail("Please pick your profile again.", 401);
+  const lock = await getKidLock(session.child);
+  if (lock.locked) return fail(lock.message, 403);
 
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? TUTOR_MESSAGES.failed, 400);

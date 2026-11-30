@@ -1,3 +1,4 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -17,7 +18,7 @@ async function Apps({ params }: PageProps<"/children/[childId]/apps">) {
   const { data: child } = UUID.test(childId) ? await ctx.supabase.from("child_profiles").select("id, first_name, display_name").eq("id", childId).eq("family_id", ctx.family.id).maybeSingle() : { data: null };
   if (!child) return <EmptyState icon={SlidersHorizontal} title="Child not found" description="This profile isn't part of your family." />;
   const [{ data: prefs }, { data: allowance }] = await Promise.all([
-    ctx.supabase.from("child_preferences").select("disabled_apps, exercise_reminder_minutes, water_reminder_minutes, reminder_sound, game_minutes, game_lock_minutes").eq("child_id", child.id).maybeSingle(),
+    ctx.supabase.from("child_preferences").select("disabled_apps, exercise_reminder_minutes, water_reminder_minutes, reminder_sound, game_minutes, game_lock_minutes, daily_screen_time_limit_minutes, quiet_hours_start, quiet_hours_end").eq("child_id", child.id).maybeSingle(),
     ctx.supabase.from("game_allowance").select("played_seconds, last_beat_at, locked_until").eq("child_id", child.id).maybeSingle(),
   ]);
   const settings = {
@@ -27,6 +28,9 @@ async function Apps({ params }: PageProps<"/children/[childId]/apps">) {
     sound: prefs?.reminder_sound ?? true,
     gameMinutes: prefs?.game_minutes ?? 30,
     gameLockMinutes: prefs?.game_lock_minutes ?? 180,
+    screenLimit: prefs?.daily_screen_time_limit_minutes || null,
+    quietStart: prefs?.quiet_hours_start?.slice(0, 5) ?? null,
+    quietEnd: prefs?.quiet_hours_end?.slice(0, 5) ?? null,
   };
   const limits = { minutes: settings.gameMinutes, lockMinutes: settings.gameLockMinutes };
   const now = new Date();
@@ -39,6 +43,7 @@ async function Apps({ params }: PageProps<"/children/[childId]/apps">) {
         <h1 className="text-2xl font-semibold tracking-tight">{name}&apos;s apps & limits</h1>
         <p className="text-sm text-muted-foreground">Choose what {name} can use in Kids mode, how often break reminders pop up, and how long games can be played.</p>
       </div>
+      <IntroCard guide="apps" audience="parent" />
       <AppsForm
         childId={child.id}
         childName={name}

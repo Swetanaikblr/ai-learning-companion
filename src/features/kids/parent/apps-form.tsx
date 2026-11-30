@@ -18,11 +18,15 @@ interface Settings {
   sound: boolean;
   gameMinutes: number;
   gameLockMinutes: number;
+  screenLimit: number | null;
+  quietStart: string | null;
+  quietEnd: string | null;
 }
 
 const EVERY = [15, 20, 30, 45, 60, 90, 120];
 const GAME_MINUTES = [10, 15, 20, 30, 45, 60, 90];
 const LOCK = [30, 60, 120, 180, 240, 360, 720, 1440];
+const SCREEN = [30, 45, 60, 90, 120, 150, 180, 240];
 const hours = (m: number) => (m < 60 ? `${m} minutes` : m === 1440 ? "24 hours (next day)" : `${m / 60} hour${m === 60 ? "" : "s"}`);
 
 function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -108,6 +112,45 @@ export function AppsForm({ childId, childName, initial, game }: { childId: strin
           <label className="flex items-center gap-3 text-sm">
             <Toggle label="Beep with reminders" on={s.sound} onChange={(sound) => set({ sound })} /> Play a beep with each reminder
           </label>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>⏳ Screen time & quiet hours</CardTitle>
+          <CardDescription>When the daily time is used up, or during quiet hours, Kids mode shows a rest screen. Tests stay open so a scheduled exam is never cut off.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4 p-5">
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-3">
+            <Toggle label="Daily screen time limit" on={s.screenLimit !== null} onChange={(on) => set({ screenLimit: on ? 90 : null })} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Daily screen time</p>
+              <p className="text-xs text-muted-foreground">All of Kids mode together, counted while the app is on screen. Resets at midnight.</p>
+            </div>
+            <label className={cn("flex items-center gap-2 text-sm", s.screenLimit === null && "opacity-40")}>
+              up to
+              <Select value={s.screenLimit ?? 90} onChange={(e) => set({ screenLimit: Number(e.target.value) })} disabled={s.screenLimit === null} className="w-36">
+                {SCREEN.map((m) => (
+                  <option key={m} value={m}>
+                    {hours(m)} a day
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-3 py-3">
+            <Toggle label="Quiet hours" on={s.quietStart !== null} onChange={(on) => set(on ? { quietStart: "21:00", quietEnd: "07:00" } : { quietStart: null, quietEnd: null })} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">🌙 Quiet hours</p>
+              <p className="text-xs text-muted-foreground">No apps during these hours, e.g. bedtime. Can run past midnight.</p>
+            </div>
+            <label className={cn("flex items-center gap-2 text-sm", s.quietStart === null && "opacity-40")}>
+              from
+              <input type="time" value={s.quietStart ?? "21:00"} onChange={(e) => set({ quietStart: e.target.value })} disabled={s.quietStart === null} className="rounded-md border border-border bg-background px-2 py-1.5" />
+              to
+              <input type="time" value={s.quietEnd ?? "07:00"} onChange={(e) => set({ quietEnd: e.target.value })} disabled={s.quietStart === null} className="rounded-md border border-border bg-background px-2 py-1.5" />
+            </label>
+          </div>
         </CardContent>
       </Card>
 

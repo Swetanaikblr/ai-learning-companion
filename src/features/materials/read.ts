@@ -15,6 +15,7 @@ const OCR_PROMPT = [
   "Write out all the text exactly as written, page by page: headings, lists, questions, answers and labels. Keep the student's own words and spelling.",
   "Describe any diagram in one short line in [square brackets]. Skip page decorations.",
   "Output plain text only. Start each page with '--- page N ---'. If something can't be read, write [unclear].",
+  "Safety first: if any page or photo shows nudity, sexual content, graphic violence, self-harm or anything else not suitable for a child, reply with only one line: UNSAFE: <short reason>.",
 ].join("\n");
 
 /** Text from images or a PDF via Gemini (native API, inline files; up to ~18 MB per call). */
@@ -32,8 +33,13 @@ async function geminiRead(files: { bytes: Uint8Array; mime: string }[]) {
   });
   if (res.status === 429) throw new ReadError("The AI is busy reading other things. Try again in a minute.");
   if (!res.ok) throw new ReadError("The AI couldn't read these pages.");
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[] };
+  const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+  // The model's own safety filter, or our check in the prompt, found the upload unsuitable for a child.
+  if (/^UNSAFE\b/i.test(text) || data.candidates?.[0]?.finishReason === "SAFETY" || data.candidates?.[0]?.finishReason === "PROHIBITED_CONTENT") {
+    throw new ReadError("This upload looks unsuitable for a child, so it wasn't added. If that's a mistake, upload a clearer photo of just the notes.");
+  }
+  return text;
 }
 
 /** Groups files so each AI call stays under the inline size limit. */

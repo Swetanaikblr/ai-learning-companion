@@ -10,6 +10,8 @@ interface Settings {
   waterEvery: number | null;
   sound: boolean;
   moveApp: boolean;
+  /** Rest time: quiet hours or today's screen time used up. */
+  locked?: boolean;
 }
 type Kind = "water" | "exercise";
 
@@ -39,22 +41,32 @@ export function BreakReminders() {
     showingRef.current = showing;
   }, [showing]);
 
-  // Settings for the signed-in child (none on the profile picker).
+  // Settings for the signed-in child (none on the profile picker), checked again every minute:
+  // when rest time starts (quiet hours, or screen time used up) the child goes to the rest screen.
   useEffect(() => {
     if (pathname === "/kids") return;
     let stop = false;
-    void fetch("/api/kids/reminders", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<Settings>) : null))
-      .then((s) => !stop && setSettings(s))
-      .catch(() => {});
+    const load = () =>
+      void fetch("/api/kids/reminders", { cache: "no-store" })
+        .then((r) => (r.ok ? (r.json() as Promise<Settings>) : null))
+        .then((s) => {
+          if (stop || !s) return;
+          setSettings(s);
+          const path = pathRef.current;
+          if (s.locked && path !== "/kids/home" && !path.startsWith("/kids/tests")) router.replace("/kids/home");
+        })
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 60_000);
     return () => {
       stop = true;
+      clearInterval(timer);
     };
-  }, [pathname]);
+  }, [pathname, router]);
 
   // Count active minutes; pop up when an interval is reached.
   useEffect(() => {
-    if (!settings || (!settings.waterEvery && !settings.exerciseEvery)) return;
+    if (!settings || settings.locked || (!settings.waterEvery && !settings.exerciseEvery)) return;
     const key = `alc-breaks-${settings.childId}`;
     const read = (): Record<Kind, number> => {
       try {

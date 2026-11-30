@@ -1,7 +1,8 @@
 import "server-only";
 import { getCompanionState } from "@/features/companion/server";
-import { classifyMessage, type Classification } from "@/features/companion/topics";
+import { classifyMessage, unsafeReply, type Classification } from "@/features/companion/topics";
 import { searchContent } from "@/features/content/retrieval";
+import { alertParents } from "@/features/kids/alerts";
 import { findFamilyNotes } from "@/features/materials/search";
 import { isChatConfigured, streamChat, type ChatTurn } from "@/lib/ai/chat";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -341,7 +342,10 @@ export async function startTutorTurn({ child, question, conversationId, subjectI
 
         const streamed = message.text;
         // A full decline (even after fallback): replace any partial text with a kind message.
-        const declined = message.stopReason === "refusal";
+        // The provider declined, or our last check found the reply unsuitable for a child.
+        const blocked = message.stopReason === "refusal" ? null : unsafeReply(streamed);
+        const declined = message.stopReason === "refusal" || Boolean(blocked);
+        if (blocked) void alertParents(child, { title: "A reply was blocked", body: `${child.display_name || child.first_name} asked: "${question.slice(0, 200)}". The AI's answer looked unsuitable (${blocked}), so a safe message was shown instead.`, data: { kind: "reply_blocked", conversation_id: activeConversation.id } });
         const answer = declined || !streamed.trim() ? (declined ? TUTOR_MESSAGES.declined : TUTOR_MESSAGES.failed) : streamed;
         const cited = declined ? [] : citedSourceNumbers(answer, book.sources.length);
 

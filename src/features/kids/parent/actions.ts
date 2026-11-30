@@ -14,6 +14,9 @@ const settingsSchema = z.object({
   sound: z.boolean(),
   gameMinutes: z.number().int().min(5).max(180),
   gameLockMinutes: z.number().int().min(15).max(1440),
+  screenLimit: z.number().int().min(15).max(600).nullable(),
+  quietStart: z.string().regex(/^\d{2}:\d{2}$/).nullable(),
+  quietEnd: z.string().regex(/^\d{2}:\d{2}$/).nullable(),
 });
 
 /** Saves a child's Kids-mode apps, break reminders and game limits (parent's own client, RLS). */
@@ -27,7 +30,18 @@ export async function saveKidSettings(childId: string, input: unknown): Promise<
   const s = parsed.data;
   const { error } = await ctx.supabase
     .from("child_preferences")
-    .update({ disabled_apps: s.disabledApps, exercise_reminder_minutes: s.exerciseEvery, water_reminder_minutes: s.waterEvery, reminder_sound: s.sound, game_minutes: s.gameMinutes, game_lock_minutes: s.gameLockMinutes })
+    .update({
+      disabled_apps: s.disabledApps,
+      exercise_reminder_minutes: s.exerciseEvery,
+      water_reminder_minutes: s.waterEvery,
+      reminder_sound: s.sound,
+      game_minutes: s.gameMinutes,
+      game_lock_minutes: s.gameLockMinutes,
+      daily_screen_time_limit_minutes: s.screenLimit,
+      // Quiet hours need both times (and different ones); otherwise they're off.
+      quiet_hours_start: s.quietStart && s.quietEnd && s.quietStart !== s.quietEnd ? s.quietStart : null,
+      quiet_hours_end: s.quietStart && s.quietEnd && s.quietStart !== s.quietEnd ? s.quietEnd : null,
+    })
     .eq("child_id", child.id);
   if (error) {
     console.error("[kid settings]", error.message);

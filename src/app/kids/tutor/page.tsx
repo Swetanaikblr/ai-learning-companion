@@ -1,9 +1,10 @@
+import { IntroCard } from "@/features/guide/components/intro-card";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowLeft, Plus } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { requireKidSession } from "@/features/kids/session";
-import { getKidSettings } from "@/features/kids/settings";
+import { getKidLock, getKidSettings } from "@/features/kids/settings";
 import { redirect } from "next/navigation";
 import { UsageTracker } from "@/features/usage/usage-tracker";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,6 +20,7 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
   const [{ child }, query] = await Promise.all([requireKidSession(), searchParams]);
   // Homework help (study mode) can be switched off by a parent; friend chat stays.
   if (query.mode === "study" && (await getKidSettings(child)).disabledApps.includes("homework")) redirect("/kids/home?off=homework");
+  if ((await getKidLock(child)).locked) redirect("/kids/home");
   const requested = typeof query.c === "string" && UUID.test(query.c) ? query.c : null;
 
   const [profile, conversations, conversation, { data: prefs }] = await Promise.all([
@@ -64,6 +66,7 @@ async function Tutor({ searchParams }: PageProps<"/kids/tutor">) {
           </Link>
         </div>
       </header>
+      <IntroCard guide={friend ? "echo" : "homework"} audience="child" storageId={child.id} />
 
       <div className="flex min-h-0 flex-1 gap-4">
         {conversations.length ? (

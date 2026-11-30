@@ -30,7 +30,13 @@ export const MAX_MATERIAL_BYTES = 25 * 1024 * 1024;
 export const isImageType = (mime: string) => mime.startsWith("image/");
 
 /** Splits text into chunks of about `size` characters at paragraph (then sentence) boundaries. */
+/** Removes tag-like text (e.g. "</book_excerpts>", "<system>") so uploaded documents can't imitate the AI's prompt structure. Maths like "x < 5" is kept. */
+export function neutralise(text: string) {
+  return text.replace(/<\/?[a-z_][a-z0-9_-]*(\s[^<>]*)?>/gi, " ");
+}
+
 export function chunkText(text: string, size = 1200) {
+  text = neutralise(text);
   const chunks: string[] = [];
   let current = "";
   const add = (piece: string, sep: string) => {

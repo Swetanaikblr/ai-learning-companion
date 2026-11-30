@@ -1,4 +1,5 @@
 import "server-only";
+import { alertParents } from "@/features/kids/alerts";
 import { streamChat } from "@/lib/ai/chat";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/types/database";
@@ -277,6 +278,11 @@ async function readPaper(child: ChildRow, testId: string, grade: number | null) 
       maxTokens: 8000,
       temperature: 0.1,
     });
+    // Photos that aren't suitable for a child: don't read them, and tell the parents.
+    if (/^\s*UNSAFE\b/i.test(result.text) || result.stopReason === "refusal") {
+      await alertParents(child, { title: "Exam photos need a look", body: "The photos sent for a test didn't look like answer sheets suitable for a child, so they weren't marked. Please check them on the test page.", high: true, data: { kind: "exam_photos", test_id: testId } });
+      throw new ExamError("These photos can't be used. Please ask a grown-up to help you send photos of your answer pages.");
+    }
     reading = parseReading(result.text, questions);
   }
   if (!reading) throw new ExamError("I couldn't read your paper just now. Let's try again!");
