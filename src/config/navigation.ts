@@ -31,6 +31,7 @@ export const adminNavigation: NavItem[] = [
   { title: "Upload content", href: "/admin/content/upload", icon: Upload },
   { title: "Videos", href: "/admin/content/videos", icon: PlayCircle },
   { title: "Retrieval test", href: "/admin/content/search", icon: Search },
+  { title: "Analytics", href: "/admin/analytics", icon: BarChart3 },
 ];
 
 export type ShellVariant = "parent" | "admin";

@@ -747,4 +747,30 @@ describe("child onboarding and PIN access", () => {
       assert.equal(c.is_active, true, "another family can't remove the child");
     });
   });
+
+  test("admin analytics: parents add only their own time; usage tables are server-only", async () => {
+    const visit = "9f000000-0000-4000-8000-000000000001";
+    await asUser(db, PARENT_A, async () => {
+      await db.query("select public.record_parent_usage($1, 'tests', 30)", [visit]);
+      await db.query("select public.record_parent_usage($1, 'tests', 999)", [visit]);
+      await rejects(db.query("select * from public.parent_usage"), /permission denied/);
+      await rejects(db.query("select * from public.kid_sign_ins"), /permission denied/);
+    });
+    await asUser(db, PARENT_B, async () => {
+      // Another parent can't top up someone else's visit.
+      await db.query("select public.record_parent_usage($1, 'tests', 60)", [visit]);
+    });
+    await asUser(db, null, async () => {
+      await rejects(db.query("select public.record_parent_usage(gen_random_uuid(), 'tests', 30)"), /permission denied|not signed in/);
+    });
+    await asUser(db, null, async () => {
+      const [r] = await rows("select active_seconds, section, user_id from public.parent_usage where id = $1", [visit]);
+      assert.deepEqual({ s: r.active_seconds, section: r.section, mine: r.user_id === PARENT_A }, { s: 90, section: "tests", mine: true }, "30 + capped 60; B's top-up ignored");
+      await db.query("insert into public.kid_sign_ins (child_id, family_id) values ($1, $2)", [AARAV, FAMILY_A]);
+      assert.equal(await count("select * from public.kid_sign_ins where child_id = $1", [AARAV]), 1);
+    }, { role: "service_role" });
+    await asUser(db, CHILD_A_USER, async () => {
+      await rejects(db.query("select * from public.kid_sign_ins"), /permission denied/);
+    });
+  });
 });

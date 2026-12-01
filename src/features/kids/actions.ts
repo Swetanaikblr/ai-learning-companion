@@ -53,7 +53,11 @@ export async function enterPin(input: { childId: string; pin: string }): Promise
     childSessionSecret(),
   );
   (await cookies()).set(CHILD_SESSION_COOKIE, token, kidsCookieOptions(CHILD_SESSION_MAX_AGE));
-  await admin.from("child_access_devices").update({ last_used_at: new Date().toISOString() }).eq("id", device.id);
+  await Promise.all([
+    admin.from("child_access_devices").update({ last_used_at: new Date().toISOString() }).eq("id", device.id),
+    // Counted for the admin analytics (who signed in and when; nothing else).
+    admin.from("kid_sign_ins").insert({ child_id: child.id, family_id: device.family_id, device_id: device.id }),
+  ]);
   redirect("/kids/home");
 }
 

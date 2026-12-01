@@ -942,6 +942,30 @@ export type Database = {
           },
         ]
       }
+      kid_sign_ins: {
+        Row: {
+          child_id: string
+          created_at: string
+          device_id: string | null
+          family_id: string
+          id: string
+        }
+        Insert: {
+          child_id: string
+          created_at?: string
+          device_id?: string | null
+          family_id: string
+          id?: string
+        }
+        Update: {
+          child_id?: string
+          created_at?: string
+          device_id?: string | null
+          family_id?: string
+          id?: string
+        }
+        Relationships: []
+      }
       media_assets: {
         Row: {
           child_id: string | null
@@ -1095,6 +1119,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      parent_usage: {
+        Row: {
+          active_seconds: number
+          family_id: string | null
+          id: string
+          last_seen_at: string
+          section: string
+          started_at: string
+          user_id: string
+        }
+        Insert: {
+          active_seconds?: number
+          family_id?: string | null
+          id: string
+          last_seen_at?: string
+          section: string
+          started_at?: string
+          user_id: string
+        }
+        Update: {
+          active_seconds?: number
+          family_id?: string | null
+          id?: string
+          last_seen_at?: string
+          section?: string
+          started_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       platform_admins: {
         Row: {
@@ -1940,6 +1994,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      record_parent_usage: {
+        Args: { p_id: string; p_section: string; p_seconds: number }
+        Returns: undefined
+      }
       create_child_profile: {
         Args: {
           target_family_id: string

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { ParentUsageTracker } from "@/features/analytics/components/parent-usage-tracker";
 import { LogOut, Menu, X } from "lucide-react";
 import { signOut } from "@/features/auth/actions";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,12 @@ export function AppShell({ children, variant = "parent" }: { children: ReactNode
 
   return (
     <div className="flex min-h-screen">
+      {/* Time per section for the admin analytics (no content). Reads the path, so it streams in. */}
+      {variant === "parent" ? (
+        <Suspense>
+          <ParentUsageTracker />
+        </Suspense>
+      ) : null}
       {/* Desktop sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface lg:flex">
         <div className="flex h-16 items-center px-5">
